@@ -1,0 +1,291 @@
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,onSnapshot,doc,setDoc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+const FB={apiKey:"AIzaSyDucY-VMS8Lht0IY0FkSUsE13KewPSTdCk",authDomain:"imdb-doma.firebaseapp.com",projectId:"imdb-doma",storageBucket:"imdb-doma.firebasestorage.app",messagingSenderId:"603384765431",appId:"1:603384765431:web:c1cf438b3c540c0bd4acf2"};
+const TMDB_KEY="70801cd9adde81ed5e85aed37083a5fa";
+const ALLOWED=["shepelenkoangelina9@gmail.com","clavon03@gmail.com"];
+const fbApp=initializeApp(FB);
+const auth=getAuth(fbApp);
+let fs;try{fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(fbApp,{})}
+
+const KINDS=[["movie","Фильмы","Фильм"],["cartoon","Мультфильмы","Мультфильм"],["series","Сериалы","Сериал"],["toon","Мультсериалы","Мультсериал"],["anime","Аниме","Аниме"]];
+const GENRES=["Детектив","Триллер","Приключения","Комедия","Драма","Ужасы","Фантастика","Фэнтези","Боевик","Мелодрама","Криминал","Мистика","Семейный","Исторический","Военный","Мюзикл","Спорт","Биография","Вестерн","Документальный"];
+const BAN={all:["all","Всё вместе","Все фильмы, мультики и сериалы в одном месте"],movie:["movie","Фильмы","Плед, подушка и что-нибудь хорошее"],cartoon:["cartoon","Мультфильмы","Для настроения «сказка»"],series:["series","Сериалы","Ещё одну серию… и вот уже доброе утро"],toon:["toon","Мультсериалы","Уютные серии в обнимку"],anime:["anime1","Аниме","Наши любимые герои в полосочку"]};
+const GBAN={"Ужасы":["horror","Ужасы","Страшно, но вместе не страшно"],"Мистика":["witch","Мистика","Немного колдовства на вечер"],"Фэнтези":["witch","Фэнтези","Магия, драконы и котики"],"Мелодрама":["love","Мелодрама","Про любовь"]};
+const kindName=k=>(KINDS.find(x=>x[0]===k)||[,,"Другое"])[2];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st={tab:"all",status:"all",q:"",sort:"new",genres:[]};
+try{Object.assign(st,JSON.parse(localStorage.getItem("imdbHomeView")||"{}"))}catch(e){}
+if(!BAN[st.tab])st.tab="all";
+const saveView=()=>{try{localStorage.setItem("imdbHomeView",JSON.stringify(st))}catch(e){}};
+let items=[],db=null,me=null,myName="",names={},loaded=false,editId=null,delId=null,animeImg="anime"+(1+Math.floor(Math.random()*5));
+
+function toast(t,img){$("toastT").textContent=t;$("toastImg").style.display=img?"block":"none";if(img)$("toastImg").src="st/"+img+".webp";const e=$("toast");e.style.display="flex";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)}
+function avg(it){const v=Object.values(it.r||{}).filter(n=>n>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0}
+
+function renderTabs(){
+ const cnt=k=>k==="all"?items.length:items.filter(i=>i.k===k).length;
+ $("tabs").innerHTML=[["all","Всё"],...KINDS].map(([k,n])=>`<button role="tab" data-k="${k}" aria-selected="${st.tab===k}">${n}<small>${cnt(k)}</small></button>`).join("");
+}
+function renderGenres(){
+ $("genres").innerHTML=GENRES.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.genres.includes(g)}">${g}</button>`).join("")+(st.genres.length?`<button type="button" class="chip" data-g="" aria-pressed="false">Сбросить жанры</button>`:"");
+}
+function renderBanner(){
+ const g=st.genres.find(x=>GBAN[x]);let [img,t,s]=g?GBAN[g]:BAN[st.tab];
+ if(!g&&st.tab==="anime")img=animeImg;
+ $("banImg").src="st/"+img+".webp";$("banT").textContent=t;
+ $("banS").textContent=loaded&&items.length?`${s} · показано ${filtered().length} из ${items.length}`:s;
+}
+function renderStats(){
+ const w=items.filter(i=>i.w),rated=w.map(avg).filter(Boolean);
+ const a=rated.length?(rated.reduce((x,y)=>x+y,0)/rated.length).toFixed(1):"–";
+ $("stats").innerHTML=[[items.length-w.length,"хотим посмотреть"],[w.length,"посмотрели"],[a,"средняя оценка"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
+}
+function filtered(){
+ const q=st.q.trim().toLowerCase();
+ let l=items.filter(i=>(st.tab==="all"||i.k===st.tab)&&(st.status==="all"||(st.status==="done"?i.w:!i.w))&&(!st.genres.length||st.genres.every(g=>(i.g||[]).includes(g)))&&(!q||(i.t+" "+(i.o||"")+" "+(i.n||"")).toLowerCase().includes(q)));
+ const by={new:(a,b)=>(b.at||0)-(a.at||0),name:(a,b)=>a.t.localeCompare(b.t,"ru"),rate:(a,b)=>avg(b)-avg(a)||(b.at||0)-(a.at||0),year:(a,b)=>(+b.y||0)-(+a.y||0)};
+ return l.sort(by[st.sort]||by.new);
+}
+function personName(id){return id===me?"Я":(names[id]||"Второй")}
+function rateRow(it,uid,label){
+ const v=(it.r||{})[uid]||0,mine=uid===me;
+ return `<div class="rate"><span class="who" title="${esc(label)}">${esc(label)}</span><div class="dots" ${mine?"":'aria-disabled="true"'} role="group" aria-label="Оценка: ${esc(label)}">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" ${mine?`data-rate="${n}"`:"disabled"} class="${n<=v?"on":""}" aria-label="${n} из 10">${n}</button>`).join("")}</div></div>`;
+}
+const GRADS=[["#5b1033","#7b4bc4"],["#178a66","#5fe3b8"],["#7b4bc4","#e6a3d8"],["#3a1352","#a3164a"],["#1f6b4f","#7b4bc4"],["#a3164a","#f08bb0"]];
+const KST={movie:"movie",cartoon:"cartoon",series:"series",toon:"toon",anime:"anime1"};
+const okP=p=>typeof p==="string"&&p.length<400000&&(/^https:\/\/[^\s"'<>]+$/.test(p)||/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(p));
+function cover(it){
+ if(okP(it.p))return `<div class="cov"><img src="${esc(it.p)}" alt="Обложка: ${esc(it.t)}" loading="lazy" referrerpolicy="no-referrer"></div>`;
+ let h=0;for(const c of it.t)h=(h*31+c.charCodeAt(0))>>>0;const g=GRADS[h%GRADS.length];
+ return `<div class="cov auto" style="background:linear-gradient(160deg,${g[0]},${g[1]})"><img src="st/${KST[it.k]||"movie"}.webp" alt=""><i>${esc(it.y||kindName(it.k))}</i><b>${esc(it.t)}</b></div>`;
+}
+function card(it){
+ const a=avg(it);
+ const badge=a>=9?`<img src="st/meh.webp" alt="PBBBTH!" title="PBBBTH!" width="46" height="40">`:(a&&a<=3?`<img src="st/fire.webp" alt="Бесит!" title="Бесит!" width="46" height="53">`:"");
+ const others=Object.keys(it.r||{}).filter(u=>u!==me&&it.r[u]>0);
+ const rates=it.w?`<div class="rates">${me?rateRow(it,me,"Моя оценка"):""}${others.map(u=>rateRow(it,u,personName(u))).join("")}</div>`:"";
+ return `<article class="card ${it.w?"w":""}" data-id="${esc(it.id)}">${cover(it)}<div class="cb">
+ <div class="ch"><div><div class="kind">${esc(kindName(it.k))}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
+ ${a?`<div class="avg">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></div>`:""}</div>
+ ${(it.g||[]).length?`<div class="tags">${it.g.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
+ ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
+ ${rates}
+ <div class="cf">${it.w?`<button type="button" class="btn unwatch" data-act="unwatch">Вернуть в «хотим»</button>`:`<button type="button" class="btn watch" data-act="watch">Посмотрели ✓</button>`}
+ <button type="button" class="btn small" data-act="edit">Изменить</button><button type="button" class="btn small" data-act="del">Удалить</button></div>
+ </div></article>`;
+}
+function renderGrid(){
+ renderBanner();
+ if(!loaded){$("grid").innerHTML=`<div class="empty"><img src="st/load.webp" alt="Тигрёнок делает котику массаж" width="276" height="248"><b>Разминаемся…</b>Загружаем ваш список</div>`;return}
+ const l=filtered();
+ $("grid").innerHTML=l.length?l.map(card).join(""):items.length
+  ?`<div class="empty"><img src="st/none.webp" alt="Тигрёнок утешает котика" width="316" height="232"><b>Ничего не нашлось</b>Попробуйте другой раздел или сбросьте фильтры.</div>`
+  :`<div class="empty"><img src="st/empty.webp" alt="Котик просит внимания" width="336" height="318"><b>Тут пока пусто</b>Нажмите «+ Добавить», чтобы внести первый фильм или сериал.</div>`;
+}
+function resolveNames(){for(const it of items)for(const [u,n] of Object.entries(it.nm||{}))if(u!==me&&n)names[u]=String(n).slice(0,30)}
+function renderAll(){renderTabs();renderGenres();renderStats();renderGrid();$("q").value=st.q;$("sort").value=st.sort;document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===st.status))}
+
+/* filters */
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.tab=b.dataset.k;saveView();renderTabs();renderGrid()});
+$("genres").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.g;st.genres=g?(st.genres.includes(g)?st.genres.filter(x=>x!==g):[...st.genres,g]):[];saveView();renderGenres();renderGrid()});
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.status=b.dataset.s;saveView();renderAll()});
+$("q").addEventListener("input",e=>{st.q=e.target.value;saveView();renderGrid()});
+$("sort").addEventListener("change",e=>{st.sort=e.target.value;saveView();renderGrid()});
+
+/* form */
+$("fKind").innerHTML=KINDS.map(k=>`<option value="${k[0]}">${k[2]}</option>`).join("");
+$("fGenres").innerHTML=GENRES.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="false">${g}</button>`).join("");
+$("fGenres").addEventListener("click",e=>{const b=e.target.closest("button");if(b)b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true")});
+const setGenres=gs=>$("fGenres").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",gs.includes(b.dataset.g)));
+let poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
+function abortS(){clearTimeout(sTimer);if(sCtl)sCtl.abort();sCtl=null}
+function openForm(it){
+ editId=it?it.id:null;orig=it?(it.o||""):"";
+ $("fTitle").textContent=it?"Изменить":"Добавить";
+ $("fName").value=it?it.t:"";$("fYear").value=it?(it.y||""):"";$("fNote").value=it?(it.n||""):"";
+ $("fKind").value=it?it.k:(st.tab!=="all"?st.tab:"movie");
+ setGenres(it?(it.g||[]):[]);poster=it?(it.p||""):"";renderCov();
+ $("sugg").innerHTML="";lastQ=it?it.t:"";
+ $("dlg").showModal();$("fName").focus();
+}
+$("addBtn").addEventListener("click",()=>openForm(null));
+$("fCancel").addEventListener("click",()=>{abortS();$("dlg").close()});
+
+/* autosuggest via TMDB */
+const TG={28:["Боевик"],12:["Приключения"],35:["Комедия"],80:["Криминал"],99:["Документальный"],18:["Драма"],10751:["Семейный"],14:["Фэнтези"],36:["Исторический"],27:["Ужасы"],10402:["Мюзикл"],9648:["Детектив"],10749:["Мелодрама"],878:["Фантастика"],53:["Триллер"],10752:["Военный"],37:["Вестерн"],10759:["Боевик","Приключения"],10765:["Фантастика","Фэнтези"],10768:["Военный"],10762:["Семейный"]};
+const IMG="https://image.tmdb.org/t/p/";
+function hint(t){$("sugg").innerHTML=`<div class="hint">${esc(t)}</div>`}
+function showSugg(list){
+ sugg=list;
+ if(!list.length){hint("Ничего не нашлось, можно заполнить вручную");return}
+ $("sugg").innerHTML=`<div class="hint">Может, это:</div>`+list.map((s,i)=>`<button type="button" data-i="${i}">${s.poster?`<img src="${esc(IMG+"w92"+s.poster)}" alt="" loading="lazy">`:'<span class="np"></span>'}<b>${esc(s.title)}${s.year?" ("+esc(s.year)+")":""}</b><span>${esc([kindName(s.kind),s.original&&s.original!==s.title?s.original:"",(s.genres||[]).join(", ")].filter(Boolean).join(" · "))}</span></button>`).join("");
+}
+function mapT(x){
+ const tv=x.media_type==="tv",gids=Array.isArray(x.genre_ids)?x.genre_ids:[],anim=gids.includes(16);
+ const kind=anim&&x.original_language==="ja"?"anime":anim?(tv?"toon":"cartoon"):(tv?"series":"movie");
+ const genres=[...new Set(gids.flatMap(g=>TG[g]||[]))].filter(g=>GENRES.includes(g)).slice(0,4);
+ const p=typeof x.poster_path==="string"&&/^\/[A-Za-z0-9_.-]+$/.test(x.poster_path)?x.poster_path:"";
+ const ov=String(x.overview||"");const about=ov.length>220?ov.slice(0,ov.lastIndexOf(" ",217))+"…":ov;
+ return{title:String((tv?x.name:x.title)||"").slice(0,200),original:String((tv?x.original_name:x.original_title)||"").slice(0,200),year:String((tv?x.first_air_date:x.release_date)||"").slice(0,4).replace(/\D/g,""),kind,genres,about,poster:p,pop:+x.popularity||0};
+}
+async function suggest(q){
+ if(sCache[q]){showSugg(sCache[q]);return}
+ if(sCtl)sCtl.abort();const ctl=new AbortController();sCtl=ctl;
+ hint("Ищу в TMDB…");
+ try{
+  const u="https://api.themoviedb.org/3/search/multi?include_adult=false&language=ru-RU&page=1&api_key="+TMDB_KEY+"&query="+encodeURIComponent(q);
+  const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error("http "+r.status);
+  const j=await r.json();
+  const list=(j.results||[]).filter(x=>x.media_type==="movie"||x.media_type==="tv").map(mapT).filter(x=>x.title).slice(0,6);
+  sCache[q]=list;if(sCtl===ctl&&$("fName").value.trim()===q)showSugg(list);
+ }catch(err){
+  if(err&&err.name==="AbortError")return;
+  if(sCtl===ctl)hint("TMDB не отвечает. Можно заполнить вручную");
+ }finally{if(sCtl===ctl)sCtl=null}
+}
+$("fName").addEventListener("input",()=>{
+ clearTimeout(sTimer);
+ const q=$("fName").value.trim();
+ if(q.length<2){$("sugg").innerHTML="";return}
+ if(q===lastQ)return;
+ sTimer=setTimeout(()=>{lastQ=q;suggest(q)},450);
+});
+$("sugg").addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;const s=sugg[+b.dataset.i];if(!s)return;
+ abortS();$("fName").value=s.title;lastQ=s.title;orig=s.original||"";
+ if(s.year)$("fYear").value=s.year;$("fKind").value=s.kind;setGenres(s.genres);
+ if(!$("fNote").value.trim()&&s.about)$("fNote").value=s.about;
+ if(s.poster)poster=IMG+"w342"+s.poster;
+ $("sugg").innerHTML="";renderCov();
+});
+
+let upBusy=false;
+function renderCov(){
+ const t=$("fName").value.trim()||"Название",k=$("fKind").value;
+ $("fCov").outerHTML=cover({t,k,y:$("fYear").value,p:poster}).replace('class="cov','id="fCov" class="cov');
+ $("fGl").href="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(($("fName").value.trim()||"фильм")+" "+($("fYear").value||"")+" постер");
+ $("fRm").hidden=!poster;
+}
+async function shrink(file){
+ const bmp=await createImageBitmap(file);const sc=Math.min(1,360/Math.max(bmp.width,bmp.height));
+ const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+ c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+ return await new Promise(r=>c.toBlob(b=>r(b||file),"image/webp",.8));
+}
+async function uploadCover(file){
+ if(!file||!/^image\//.test(file.type))return;
+ upBusy=true;$("fCovS").textContent="Обрабатываю картинку…";
+ try{const b=await shrink(file);const d=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(b)});
+  if(okP(d)&&d.length<350000){poster=d;$("fCovS").textContent="Обложка добавлена"}else $("fCovS").textContent="Картинка слишком большая или в неподходящем формате";
+ }catch(err){$("fCovS").textContent="Не получилось открыть картинку"}
+ upBusy=false;renderCov();
+}
+$("fUrlOk").addEventListener("click",()=>{const v=$("fUrl").value.trim();if(/^https:\/\//.test(v)&&okP(v)){poster=v;$("fUrl").value="";$("fCovS").textContent="Обложка по ссылке добавлена";renderCov()}else $("fCovS").textContent="Нужна ссылка, начинающаяся с https://"});
+$("fUp").addEventListener("click",()=>$("fFile").click());
+$("fFile").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];e.target.value="";uploadCover(f)});
+$("fRm").addEventListener("click",()=>{poster="";renderCov()});
+$("dlg").addEventListener("paste",e=>{const f=[...(e.clipboardData&&e.clipboardData.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();uploadCover(f)}});
+$("dlg").addEventListener("dragover",e=>e.preventDefault());
+$("dlg").addEventListener("drop",e=>{const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();uploadCover(f)}});
+["fName","fYear"].forEach(i=>$(i).addEventListener("input",()=>{if(!poster)renderCov()}));
+$("fKind").addEventListener("change",()=>{if(!poster)renderCov()});
+function needDb(){if(!db){toast("Нет связи с базой, попробуйте позже");return false}return true}
+
+$("form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const t=$("fName").value.trim();if(!t)return;
+ if(!needDb())return;abortS();
+ const y=$("fYear").value.replace(/\D/g,"").slice(0,4);
+ if(upBusy){toast("Подождите, картинка ещё загружается");$("fSave").disabled=false;return}
+ const data={p:poster,t,o:orig,y,k:$("fKind").value,n:$("fNote").value.trim(),g:[...$("fGenres").querySelectorAll('button[aria-pressed="true"]')].map(b=>b.dataset.g)};
+ $("fSave").disabled=true;
+ try{
+  if(editId){await updateDoc(doc(fs,"titles",editId),data)}
+  else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);await setDoc(doc(fs,"titles",id),{...data,w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()})}
+  $("dlg").close();toast(editId?"Сохранено":"Добавлено в список");
+ }catch(err){toast("Не удалось сохранить")}
+ $("fSave").disabled=false;
+});
+
+$("grid").addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ const cardEl=b.closest(".card");const id=cardEl&&cardEl.dataset.id;const it=items.find(i=>i.id===id);if(!it)return;
+ if(b.dataset.rate){
+  if(!needDb()||!me)return;const n=+b.dataset.rate;const r={...(it.r||{})};r[me]=r[me]===n?0:n;
+  try{await updateDoc(doc(fs,"titles",id),{r,["nm."+me]:myName})}catch(err){toast("Не удалось сохранить оценку")}
+  return;
+ }
+ const act=b.dataset.act;
+ if(act==="edit")return openForm(it);
+ if(act==="del"){delId=id;$("delText").textContent=`«${it.t}» исчезнет из списка у вас обоих.`;$("dlgDel").showModal();return}
+ if(act==="watch"||act==="unwatch"){
+  if(!needDb())return;
+  try{await updateDoc(doc(fs,"titles",id),{w:act==="watch",wa:act==="watch"?Date.now():0});if(act==="watch")toast("Посмотрели! Теперь ставьте оценку","watched")}catch(err){toast("Не удалось сохранить")}
+ }
+});
+$("delNo").addEventListener("click",()=>$("dlgDel").close());
+$("delYes").addEventListener("click",async()=>{if(!needDb())return;try{await deleteDoc(doc(fs,"titles",delId));toast("Удалено")}catch(e){toast("Не удалось удалить")}$("dlgDel").close()});
+
+/* randomizer */
+const rs={kinds:KINDS.map(k=>k[0]),genre:"",watched:false};
+try{Object.assign(rs,JSON.parse(localStorage.getItem("imdbHomeRnd")||"{}"))}catch(e){}
+const saveR=()=>{try{localStorage.setItem("imdbHomeRnd",JSON.stringify(rs))}catch(e){}};
+$("rGenre").innerHTML=`<option value="">Любой жанр</option>`+GENRES.map(g=>`<option>${g}</option>`).join("");
+function renderR(){
+ $("rKinds").innerHTML=KINDS.map(k=>`<button type="button" class="chip" data-k="${k[0]}" aria-pressed="${rs.kinds.includes(k[0])}">${k[1]}</button>`).join("");
+ $("rGenre").value=rs.genre;$("rWatched").checked=rs.watched;
+}
+function pickRandom(){
+ const pool=items.filter(i=>rs.kinds.includes(i.k)&&(rs.watched||!i.w)&&(!rs.genre||(i.g||[]).includes(rs.genre)));
+ $("rEmpty").hidden=!!pool.length;$("rRes").hidden=!pool.length;
+ if(!pool.length)return;
+ let it=pool[Math.floor(Math.random()*pool.length)];
+ if(pool.length>1&&it.t===$("rndName").textContent)it=pool.find(x=>x!==it&&x.t!==it.t)||it;
+ $("rndName").textContent=it.t;
+ $("rndMeta").textContent=[kindName(it.k),it.y,(it.g||[]).join(", ")].filter(Boolean).join(" · ");
+}
+$("rKinds").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;rs.kinds=rs.kinds.includes(k)?rs.kinds.filter(x=>x!==k):[...rs.kinds,k];saveR();renderR();$("rRes").hidden=true;$("rEmpty").hidden=true});
+$("rAll").addEventListener("click",()=>{rs.kinds=KINDS.map(k=>k[0]);rs.genre="";saveR();renderR();pickRandom()});
+$("rGenre").addEventListener("change",e=>{rs.genre=e.target.value;saveR()});
+$("rWatched").addEventListener("change",e=>{rs.watched=e.target.checked;saveR()});
+$("rnd").addEventListener("click",()=>{renderR();$("rRes").hidden=true;$("rEmpty").hidden=true;$("rndName").textContent="";$("dlgRnd").showModal()});
+$("rndAgain").addEventListener("click",pickRandom);
+$("rndOk").addEventListener("click",()=>$("dlgRnd").close());
+
+renderAll();
+
+/* auth + data */
+const isAllowed=u=>u&&ALLOWED.includes((u.email||"").toLowerCase());
+let unsub=null;
+function showLogin(msg,verify){$("app").hidden=true;$("login").hidden=false;$("lgErr").textContent=msg||"";$("lgVerify").hidden=!verify;$("lgOut").hidden=!auth.currentUser}
+function errText(e){const c=e&&e.code||"";return({"auth/invalid-credential":"Неверная почта или пароль","auth/wrong-password":"Неверный пароль","auth/user-not-found":"Такого аккаунта нет, создайте его","auth/email-already-in-use":"Аккаунт уже есть, нажмите «Войти»","auth/weak-password":"Пароль слишком короткий","auth/invalid-email":"Проверьте адрес почты","auth/popup-closed-by-user":"Окно входа закрыто","auth/network-request-failed":"Нет интернета","auth/unauthorized-domain":"Этот адрес сайта ещё не разрешён в Firebase","auth/too-many-requests":"Слишком много попыток, подождите немного"})[c]||"Не получилось войти ("+c+")"}
+$("lgGoogle").addEventListener("click",async()=>{$("lgErr").textContent="";const p=new GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});try{await signInWithPopup(auth,p)}catch(e){if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))return signInWithRedirect(auth,p);$("lgErr").textContent=errText(e)}});
+getRedirectResult(auth).catch(e=>{$("lgErr").textContent=errText(e)});
+const creds=()=>[$("lgEmail").value.trim().toLowerCase(),$("lgPass").value];
+$("lgIn").addEventListener("click",async()=>{const [e,p]=creds();if(!ALLOWED.includes(e)){$("lgErr").textContent="Этот адрес не в списке. Вход только для двоих.";return}try{await signInWithEmailAndPassword(auth,e,p)}catch(x){$("lgErr").textContent=errText(x)}});
+$("lgUp").addEventListener("click",async()=>{const [e,p]=creds();if(!ALLOWED.includes(e)){$("lgErr").textContent="Этот адрес не в списке. Вход только для двоих.";return}try{const c=await createUserWithEmailAndPassword(auth,e,p);await sendEmailVerification(c.user)}catch(x){$("lgErr").textContent=errText(x)}});
+$("lgReset").addEventListener("click",async()=>{const [e]=creds();if(!e){$("lgErr").textContent="Введите почту, и я пришлю ссылку для нового пароля";return}try{await sendPasswordResetEmail(auth,e);$("lgErr").textContent="Письмо отправлено"}catch(x){$("lgErr").textContent=errText(x)}});
+$("lgResend").addEventListener("click",async()=>{try{await sendEmailVerification(auth.currentUser);$("lgErr").textContent="Отправила ещё раз"}catch(x){$("lgErr").textContent=errText(x)}});
+$("lgDone").addEventListener("click",async()=>{try{await auth.currentUser.reload();await auth.currentUser.getIdToken(true);start(auth.currentUser)}catch(x){$("lgErr").textContent=errText(x)}});
+$("lgOut").addEventListener("click",()=>signOut(auth));
+$("logout").addEventListener("click",()=>signOut(auth));
+function start(u){
+ if(!u){if(unsub){unsub();unsub=null}showLogin("");return}
+ if(!isAllowed(u)){showLogin("Аккаунт "+(u.email||"")+" не в списке. Войдите с другим.");return}
+ if(!u.emailVerified){showLogin("",true);return}
+ me=u.uid;myName=(u.displayName||u.email.split("@")[0]).split(" ")[0];db=fs;
+ $("meName").textContent="Вы вошли как "+myName;
+ $("login").hidden=true;$("app").hidden=false;
+ if(unsub)return;
+ $("status").textContent="Загружаем список…";
+ unsub=onSnapshot(collection(fs,"titles"),snap=>{
+  loaded=true;
+  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(String):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);
+  $("status").textContent=snap.metadata.fromCache?"Без интернета: показываю сохранённое":"Синхронизировано: изменения сразу видны вам обоим";
+  resolveNames();renderAll();
+ },err=>{$("status").textContent=err&&err.code==="permission-denied"?"Нет доступа к базе":"Не удалось загрузить список";});
+}
+onAuthStateChanged(auth,start);
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
