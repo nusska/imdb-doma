@@ -41,7 +41,7 @@ function renderBanner(){
 function renderStats(){
  const w=items.filter(i=>i.w),rated=w.map(avg).filter(Boolean);
  const a=rated.length?(rated.reduce((x,y)=>x+y,0)/rated.length).toFixed(1):"–";
- $("stats").innerHTML=[[items.length-w.length,"хотим посмотреть"],[w.length,"посмотрели"],[a,"средняя оценка"]].map(([b,s],i)=>i===2?`<button type="button" class="statBtn" id="statAvg" title="Подробнее"><b>${b}</b><span>${s} ›</span></button>`:`<div><b>${b}</b><span>${s}</span></div>`).join("");
+ $("stats").innerHTML=[[items.length-w.length,"хотим"],[w.length,"посмотрели"],[a,"ср. оценка"]].map(([b,s],i)=>i===2?`<button type="button" class="statBtn" id="statAvg" title="Подробнее"><b>${b}</b><span>${s} ›</span></button>`:`<div><b>${b}</b><span>${s}</span></div>`).join("");
 }
 function filtered(){
  const q=st.q.trim().toLowerCase();
