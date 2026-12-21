@@ -427,3 +427,6 @@ function showAvgAll(){
 $("stats").addEventListener("click",e=>{if(e.target.closest("#statAvg"))showAvgAll()});
 $("avgOk").addEventListener("click",()=>$("dlgAvg").close());
 $("dlgAvg").addEventListener("click",e=>{if(e.target===$("dlgAvg"))$("dlgAvg").close()});
+/* Плавающая кнопка «Добавить» */
+{let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY,b=$("addBtn");if(y>lastY+4&&y>120)b.classList.add("away");else if(y<lastY-2||y<120)b.classList.remove("away");lastY=y},{passive:true});
+ new MutationObserver(()=>{$("addBtn").hidden=!$("theo").hidden}).observe($("theo"),{attributes:true,attributeFilter:["hidden"]});}
