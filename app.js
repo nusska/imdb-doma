@@ -45,7 +45,7 @@ function renderStats(){
 }
 function filtered(){
  const q=st.q.trim().toLowerCase();
- let l=items.filter(i=>(st.tab==="all"||i.k===st.tab)&&(st.tab!=="anime"||st.sub==="all"||(st.sub==="s"?i.s>0:!i.s))&&(st.status==="all"||(st.status==="done"?i.w:!i.w))&&(!st.genres.length||st.genres.every(g=>(i.g||[]).includes(g)))&&(!q||(i.t+" "+(i.o||"")+" "+(i.n||"")).toLowerCase().includes(q)));
+ let l=items.filter(i=>(st.tab==="all"||i.k===st.tab)&&(st.tab!=="anime"||st.sub==="all"||(st.sub==="s"?i.s>0:!i.s))&&(st.status==="all"||(st.status==="rate"?(i.w&&!((i.r||{})[me]>0)):st.status==="done"?i.w:!i.w))&&(!st.genres.length||st.genres.every(g=>(i.g||[]).includes(g)))&&(!q||(i.t+" "+(i.o||"")+" "+(i.n||"")).toLowerCase().includes(q)));
  const by={new:(a,b)=>(a.t===b.t&&a.s&&b.s)?a.s-b.s:(b.at||0)-(a.at||0),name:(a,b)=>a.t.localeCompare(b.t,"ru")||(a.s||0)-(b.s||0),rate:(a,b)=>avg(b)-avg(a)||(b.at||0)-(a.at||0),year:(a,b)=>(+b.y||0)-(+a.y||0)};
  return l.sort(by[st.sort]||by.new);
 }

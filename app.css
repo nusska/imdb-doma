@@ -184,3 +184,5 @@ button.avg:hover{outline:2px solid var(--violet)}
 @media(max-width:620px){.stats{flex-wrap:nowrap;width:calc(100vw - 32px);gap:8px}.stats>*{flex:1 1 0}.stats span{white-space:nowrap;font-size:12px}}
 #addBtn{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:50;min-height:56px;padding:0 22px;border-radius:999px;font-size:16px;box-shadow:0 8px 24px rgba(23,138,102,.35),0 2px 6px rgba(0,0,0,.2);transition:transform .25s ease,opacity .25s ease}
 #addBtn.away{transform:translateY(140%);opacity:0;pointer-events:none}
+#seg{overflow-x:auto;scrollbar-width:none;max-width:100%}#seg button{white-space:nowrap}
+@media(max-width:620px){#seg button{padding:0 10px;font-size:14px}}
