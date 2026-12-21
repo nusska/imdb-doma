@@ -289,3 +289,95 @@ function start(u){
 }
 onAuthStateChanged(auth,start);
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+/* ===== Догадки ===== */
+const revealed=new Set();let theories=[],thUnsub=null,msgs=[],msgUnsub=null,curTh=null;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function thShow(on){$("theo").hidden=!on;document.querySelector("main").hidden=on;$("tabs").hidden=on;if(on){thList();window.scrollTo(0,0)}else thClose()}
+function thSub(){
+ if(thUnsub)return;
+ thUnsub=onSnapshot(collection(fs,"theories"),snap=>{
+  theories=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),done:!!x.done,at:x.at||0,sc:x.sc&&typeof x.sc==="object"?x.sc:{},nm:x.nm&&typeof x.nm==="object"?x.nm:{}}}).sort((a,b)=>(a.done-b.done)||(b.at-a.at));
+  for(const t of theories)for(const [u,n] of Object.entries(t.nm))if(u!==me&&n)names[u]=String(n).slice(0,30);
+  renderBoards();if(curTh)renderBoardHead();
+ },()=>{$("thBoards").innerHTML='<p class="meta">Не получилось загрузить догадки</p>'});
+}
+function thList(){thSub();$("thList").hidden=false;$("thBoard").hidden=true;$("thTitles").innerHTML=[...new Set(items.map(i=>i.t))].sort((a,b)=>a.localeCompare(b,"ru")).map(t=>`<option value="${esc(t)}">`).join("");renderBoards()}
+function scoreLine(sc){const e=Object.entries(sc);if(!e.length)return"";return e.map(([u,v])=>`${personName(u)}: ${v[0]} из ${v[1]}`).join(" · ")}
+function renderBoards(){
+ const b=$("thBoards");
+ if(!theories.length){b.innerHTML='<p class="meta">Пока нет ни одной странички. Создайте первую!</p>';return}
+ b.innerHTML=theories.map(t=>`<button type="button" class="thCard" data-th="${esc(t.id)}"><span class="tag${t.done?" done":""}">${t.done?"Досмотрели":"Смотрим"}</span><b>${esc(t.t)}</b><span>${esc(t.done?scoreLine(t.sc):"Пишите догадки по ходу просмотра")}</span></button>`).join("");
+}
+$("theoBtn").addEventListener("click",()=>thShow(true));
+$("thBack").addEventListener("click",()=>thShow(false));
+$("thBack2").addEventListener("click",()=>{thClose();thList()});
+$("thBoards").addEventListener("click",e=>{const c=e.target.closest("[data-th]");if(c)thOpen(c.dataset.th)});
+$("thNew").addEventListener("submit",async e=>{
+ e.preventDefault();const t=$("thName").value.trim().slice(0,120);if(!t)return;
+ const ex=theories.find(x=>x.t.toLowerCase()===t.toLowerCase()&&!x.done);if(ex){$("thName").value="";thOpen(ex.id);return}
+ const id=newId();
+ try{await setDoc(doc(fs,"theories",id),{t,done:false,at:Date.now(),by:me,sc:{},nm:{[me]:myName}});$("thName").value="";thOpen(id)}catch(x){toast("Не получилось создать страничку")}
+});
+function thClose(){if(msgUnsub){msgUnsub();msgUnsub=null}curTh=null;msgs=[]}
+function thOpen(id){
+ thClose();curTh=id;$("thList").hidden=true;$("thBoard").hidden=false;$("chat").innerHTML='<p class="empty">Загружаем…</p>';renderBoardHead();
+ msgUnsub=onSnapshot(collection(fs,"theories",id,"m"),snap=>{
+  msgs=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,u:String(x.u||""),nm:String(x.nm||""),x:String(x.x||""),sp:!!x.sp,v:x.v===true?true:x.v===false?false:null,at:x.at||0}}).sort((a,b)=>a.at-b.at);
+  for(const m of msgs)if(m.u!==me&&m.nm)names[m.u]=m.nm.slice(0,30);
+  renderChat();renderBoardHead();
+ },()=>{$("chat").innerHTML='<p class="empty">Не получилось загрузить чат</p>'});
+}
+function tally(){const sc={};for(const m of msgs){const s=sc[m.u]||(sc[m.u]=[0,0]);s[1]++;if(m.v===true)s[0]++}return sc}
+function renderBoardHead(){
+ const t=theories.find(x=>x.id===curTh);if(!t)return;
+ $("thTitle").textContent=t.t;
+ const sc=t.done?t.sc:tally();
+ const ppl=Object.entries(sc);
+ let h=ppl.map(([u,v])=>`<div><b>${v[0]}</b>из ${v[1]} угадал${u===me?"и вы":"(а) "+esc(personName(u))}</div>`).join("");
+ if(t.done&&ppl.length){
+  const best=Math.max(...ppl.map(p=>p[1][0]));const win=ppl.filter(p=>p[1][0]===best);
+  const txt=best===0?"Никто не угадал. Сценаристы вас перехитрили!":win.length>1?"Ничья! Вы угадали одинаково 💞":(win[0][0]===me?"Вы победили! 🏆":esc(personName(win[0][0]))+" победил(а)! 🏆");
+  h=`<div class="thWin"><img src="st/${best===0?"none":"rnd"}.webp" alt="" width="72" height="72">${txt}</div>`+h;
+ }
+ $("thScore").innerHTML=h||'<div>Догадок пока нет</div>';
+ $("thDone").textContent=t.done?"Вернуть в «Смотрим»":"Досмотрели!";
+ $("chatIn").hidden=t.done;
+}
+function renderChat(){
+ const c=$("chat"),t=theories.find(x=>x.id===curTh);
+ if(!msgs.length){c.innerHTML='<p class="empty">Напишите первую догадку: кто убийца, кто с кем будет, чем всё закончится…</p>';return}
+ const atEnd=c.scrollHeight-c.scrollTop-c.clientHeight<60;
+ c.innerHTML=msgs.map(m=>`<div class="msg${m.u===me?" mine":""}${m.v===true?" yes":m.v===false?" no":""}"><div class="who">${m.u===me?"Я":esc(personName(m.u)||m.nm)}</div>${m.sp&&!revealed.has(m.id)?`<p class="spoil" role="button" tabindex="0" data-sp="${esc(m.id)}" >🙈 Спойлер. Нажмите, чтобы показать</p>`:`<p>${esc(m.x)}</p>`}<div class="vb">${m.v===null?"Сбылось?":m.v?"Сбылось":"Не сбылось"} <button type="button" class="y" data-v="1" data-m="${esc(m.id)}" aria-pressed="${m.v===true}" aria-label="Сбылось">✓</button><button type="button" class="n" data-v="0" data-m="${esc(m.id)}" aria-pressed="${m.v===false}" aria-label="Не сбылось">✗</button>${m.u===me?`<button type="button" data-tsp="${esc(m.id)}" aria-label="${m.sp?"Убрать скрытие":"Скрыть как спойлер"}">${m.sp?"👁":"🙈"}</button>`:""}${m.u===me&&!(t&&t.done)?`<button type="button" data-del="${esc(m.id)}" aria-label="Удалить догадку">🗑</button>`:""}</div></div>`).join("");
+ if(atEnd)c.scrollTop=c.scrollHeight;
+}
+$("chat").addEventListener("click",async e=>{
+ const sp=e.target.closest("[data-sp]");if(sp){revealed.add(sp.dataset.sp);renderChat();return}
+ const ts=e.target.closest("[data-tsp]");if(ts){const m=msgs.find(x=>x.id===ts.dataset.tsp);if(m)try{await updateDoc(doc(fs,"theories",curTh,"m",m.id),{sp:!m.sp})}catch(x){toast("Не получилось")}return}
+ const d=e.target.closest("[data-del]");if(d){try{await deleteDoc(doc(fs,"theories",curTh,"m",d.dataset.del))}catch(x){toast("Не получилось удалить")}return}
+ const b=e.target.closest("[data-v]");if(!b)return;const m=msgs.find(x=>x.id===b.dataset.m);if(!m)return;
+ const want=b.dataset.v==="1";const v=m.v===want?null:want;
+ try{await updateDoc(doc(fs,"theories",curTh,"m",m.id),{v})}catch(x){toast("Не получилось отметить")}
+});
+$("chatIn").addEventListener("submit",async e=>{
+ e.preventDefault();const x=$("chatTx").value.trim().slice(0,600);if(!x||!curTh)return;
+ $("chatTx").value="";
+ try{await setDoc(doc(fs,"theories",curTh,"m",newId()),{u:me,nm:myName,x,sp:$("chatSp").checked,v:null,at:Date.now()});$("chatSp").checked=false;const c=$("chat");c.scrollTop=c.scrollHeight}catch(err){$("chatTx").value=x;toast("Не отправилось, попробуйте ещё раз")}
+});
+$("chatTx").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("chatIn").requestSubmit()}});
+$("thDone").addEventListener("click",async()=>{
+ const t=theories.find(x=>x.id===curTh);if(!t)return;
+ try{
+  if(t.done)await updateDoc(doc(fs,"theories",curTh),{done:false});
+  else{const sc=tally();const unmarked=msgs.filter(m=>m.v===null).length;
+   if(unmarked&&!confirm(`Ещё ${unmarked} догадок без отметки. Они посчитаются как не сбывшиеся. Подвести итоги?`))return;
+   await updateDoc(doc(fs,"theories",curTh),{done:true,sc,doneAt:Date.now(),["nm."+me]:myName});}
+ }catch(x){toast("Не получилось сохранить")}
+});
+$("thDel").addEventListener("click",async()=>{
+ const t=theories.find(x=>x.id===curTh);if(!t||!confirm(`Удалить страничку «${t.t}» вместе со всеми догадками у вас обоих?`))return;
+ const id=curTh,ms=msgs.slice();
+ try{for(const m of ms)await deleteDoc(doc(fs,"theories",id,"m",m.id));await deleteDoc(doc(fs,"theories",id));thClose();thList()}catch(x){toast("Не получилось удалить")}
+});
+
+$("chat").addEventListener("keydown",e=>{const sp=e.target.closest("[data-sp]");if(sp&&(e.key==="Enter"||e.key===" ")){e.preventDefault();revealed.add(sp.dataset.sp);renderChat()}});

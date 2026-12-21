@@ -30,6 +30,7 @@
     <div class="acts">
      <button class="btn add" id="addBtn" type="button">+ Добавить</button>
      <button class="btn ghost" id="rnd" type="button">Рандомайзер</button>
+     <button class="btn ghost" id="theoBtn" type="button">Догадки</button>
     </div>
    </div>
    <img class="heroImg" src="st/hero.webp" alt="Тигрёнок и котик с бургером и колой" width="576" height="424">
@@ -59,6 +60,22 @@
  <div class="banner" id="banner"><img id="banImg" alt="" width="84" height="84"><div><b id="banT"></b><span id="banS"></span></div></div>
  <div class="grid" id="grid"></div>
 </main>
+
+<section class="wrap theo" id="theo" hidden>
+ <div id="thList">
+  <div class="thHead"><button class="btn sec" id="thBack" type="button">← К списку</button><h2>Догадки</h2></div>
+  <p class="meta">Создайте страничку для фильма или сериала и пишите, что, по-вашему, будет дальше. Когда досмотрите, отметьте, какие догадки сбылись, и узнаете, кто угадал больше.</p>
+  <form class="thNew" id="thNew"><input id="thName" list="thTitles" placeholder="Название фильма, сериала, аниме…" maxlength="120" required aria-label="Название"><datalist id="thTitles"></datalist><button class="btn add" type="submit">Создать страничку</button></form>
+  <div class="thBoards" id="thBoards"></div>
+ </div>
+ <div id="thBoard" hidden>
+  <div class="thHead"><button class="btn sec" id="thBack2" type="button">← Все догадки</button><h2 id="thTitle"></h2></div>
+  <div class="thScore" id="thScore"></div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <form class="chatIn" id="chatIn"><textarea id="chatTx" rows="2" maxlength="600" placeholder="Моя догадка…" aria-label="Догадка"></textarea><div class="chatSend"><label class="chk spl"><input type="checkbox" id="chatSp"> Спойлер</label><button class="btn add" type="submit">Отправить</button></div></form>
+  <div class="thActs"><button class="btn pri" id="thDone" type="button">Досмотрели!</button><button class="btn sec" id="thDel" type="button">Удалить страничку</button></div>
+ </div>
+</section>
 
 <dialog id="dlg">
  <form class="f" id="form" method="dialog">
