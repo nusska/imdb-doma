@@ -171,3 +171,4 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding:0 16px 30px}
 .spoil{cursor:pointer;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:800;color:#fff;background:repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 4px,transparent 4px 9px),var(--violet)}
 .ssn{color:var(--violet);font-weight:800}
 .seg.sub{margin:0 0 10px;width:fit-content;flex-wrap:wrap}.seg.sub button::after{content:" " attr(data-c);opacity:.6;font-size:12px}
+.cov{position:relative}.cov .sb{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(43,15,64,.88);color:#fff;font:800 11px/1.2 Nunito,sans-serif;text-align:center;border-radius:8px;padding:3px 2px}

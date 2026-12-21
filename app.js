@@ -57,9 +57,9 @@ const GRADS=[["#5b1033","#7b4bc4"],["#178a66","#5fe3b8"],["#7b4bc4","#e6a3d8"],[
 const KST={movie:"movie",cartoon:"cartoon",series:"series",toon:"toon",anime:"anime1"};
 const okP=p=>typeof p==="string"&&p.length<400000&&(/^https:\/\/[^\s"'<>]+$/.test(p)||/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(p));
 function cover(it){
- if(okP(it.p))return `<div class="cov"><img src="${esc(it.p)}" alt="Обложка: ${esc(it.t)}" loading="lazy" referrerpolicy="no-referrer"></div>`;
+ if(okP(it.p))return `<div class="cov"><img src="${esc(it.p)}" alt="Обложка: ${esc(it.t)}" loading="lazy" referrerpolicy="no-referrer">${it.s?`<span class="sb">${it.s} сезон</span>`:""}</div>`;
  let h=0;for(const c of it.t)h=(h*31+c.charCodeAt(0))>>>0;const g=GRADS[h%GRADS.length];
- return `<div class="cov auto" style="background:linear-gradient(160deg,${g[0]},${g[1]})"><img src="st/${KST[it.k]||"movie"}.webp" alt=""><i>${esc(it.y||kindName(it.k))}</i><b>${esc(it.t)}</b></div>`;
+ return `<div class="cov auto" style="background:linear-gradient(160deg,${g[0]},${g[1]})"><img src="st/${KST[it.k]||"movie"}.webp" alt=""><i>${esc(it.y||kindName(it.k))}</i><b>${esc(it.t)}</b>${it.s?`<span class="sb">${it.s} сезон</span>`:""}</div>`;
 }
 function card(it){
  const a=avg(it);
@@ -67,7 +67,7 @@ function card(it){
  const others=Object.keys(it.r||{}).filter(u=>u!==me&&it.r[u]>0);
  const rates=it.w?`<div class="rates">${me?rateRow(it,me,"Моя оценка"):""}${others.map(u=>rateRow(it,u,personName(u))).join("")}</div>`:"";
  return `<article class="card ${it.w?"w":""}" data-id="${esc(it.id)}">${cover(it)}<div class="cb">
- <div class="ch"><div><div class="kind">${esc(it.k==="anime"?(it.s?"Аниме-сериал":"Аниме-фильм"):kindName(it.k))}${it.s?` · <b class="ssn">${it.s} сезон</b>`:""}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
+ <div class="ch"><div><div class="kind">${esc(it.k==="anime"?(it.s?"Аниме-сериал":"Аниме-фильм"):kindName(it.k))}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}${it.s?` <span class="ssn">· ${it.s} сезон</span>`:""}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
  ${a?`<div class="avg">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></div>`:""}</div>
  ${(it.g||[]).length?`<div class="tags">${it.g.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
  ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
@@ -256,8 +256,8 @@ function pickRandom(){
  $("rEmpty").hidden=!!pool.length;$("rRes").hidden=!pool.length;
  if(!pool.length)return;
  let it=pool[Math.floor(Math.random()*pool.length)];
- if(pool.length>1&&it.t===$("rndName").textContent)it=pool.find(x=>x!==it&&x.t!==it.t)||it;
- $("rndName").textContent=it.t;
+ if(pool.length>1&&$("rndName").textContent.startsWith(it.t))it=pool.find(x=>x!==it&&x.t!==it.t)||it;
+ $("rndName").textContent=it.t+(it.s?" · "+it.s+" сезон":"");
  $("rndMeta").textContent=[kindName(it.k),it.y,(it.g||[]).join(", ")].filter(Boolean).join(" · ");
 }
 $("rKinds").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;rs.kinds=rs.kinds.includes(k)?rs.kinds.filter(x=>x!==k):[...rs.kinds,k];saveR();renderR();$("rRes").hidden=true;$("rEmpty").hidden=true});
