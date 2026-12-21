@@ -67,13 +67,13 @@ function card(it){
  const others=Object.keys(it.r||{}).filter(u=>u!==me&&it.r[u]>0);
  const rates=it.w?`<div class="rates">${me?rateRow(it,me,"Моя оценка"):""}${others.map(u=>rateRow(it,u,personName(u))).join("")}</div>`:"";
  return `<article class="card ${it.w?"w":""}" data-id="${esc(it.id)}">${cover(it)}<div class="cb">
- <div class="ch"><div><div class="kind">${esc(kindName(it.k))}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
+ <div class="ch"><div><div class="kind">${esc(kindName(it.k))}${it.s?` · <b class="ssn">${it.s} сезон</b>`:""}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
  ${a?`<div class="avg">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></div>`:""}</div>
  ${(it.g||[]).length?`<div class="tags">${it.g.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
  ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
  ${rates}
  <div class="cf">${it.w?`<button type="button" class="btn unwatch" data-act="unwatch">Вернуть в «хотим»</button>`:`<button type="button" class="btn watch" data-act="watch">Посмотрели ✓</button>`}
- <button type="button" class="btn small" data-act="edit">Изменить</button><button type="button" class="btn small" data-act="del">Удалить</button></div>
+ ${it.s?`<button type="button" class="btn small" data-act="next">+ ${it.s+1} сезон</button>`:""}<button type="button" class="btn small" data-act="edit">Изменить</button><button type="button" class="btn small" data-act="del">Удалить</button></div>
  </div></article>`;
 }
 function renderGrid(){
@@ -99,14 +99,14 @@ $("fKind").innerHTML=KINDS.map(k=>`<option value="${k[0]}">${k[2]}</option>`).jo
 $("fGenres").innerHTML=GENRES.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="false">${g}</button>`).join("");
 $("fGenres").addEventListener("click",e=>{const b=e.target.closest("button");if(b)b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true")});
 const setGenres=gs=>$("fGenres").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",gs.includes(b.dataset.g)));
-let poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
+let tmdb=null,poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
 function abortS(){clearTimeout(sTimer);if(sCtl)sCtl.abort();sCtl=null}
 function openForm(it){
- editId=it?it.id:null;orig=it?(it.o||""):"";
- $("fTitle").textContent=it?"Изменить":"Добавить";
+ editId=it&&!it._new?it.id:null;orig=it?(it.o||""):"";tmdb=it&&it.tm?{id:it.tm,tv:true}:null;$("fSeason").value=it&&it.s?it.s:"";
+ $("fTitle").textContent=it&&!it._new?"Изменить":"Добавить";
  $("fName").value=it?it.t:"";$("fYear").value=it?(it.y||""):"";$("fNote").value=it?(it.n||""):"";
  $("fKind").value=it?it.k:(st.tab!=="all"?st.tab:"movie");
- setGenres(it?(it.g||[]):[]);poster=it?(it.p||""):"";renderCov();
+ setGenres(it?(it.g||[]):[]);poster=it?(it.p||""):"";renderCov();seasonVis();
  $("sugg").innerHTML="";lastQ=it?it.t:"";
  $("dlg").showModal();$("fName").focus();
 }
@@ -128,7 +128,7 @@ function mapT(x){
  const genres=[...new Set(gids.flatMap(g=>TG[g]||[]))].filter(g=>GENRES.includes(g)).slice(0,4);
  const p=typeof x.poster_path==="string"&&/^\/[A-Za-z0-9_.-]+$/.test(x.poster_path)?x.poster_path:"";
  const ov=String(x.overview||"");const about=ov.length>220?ov.slice(0,ov.lastIndexOf(" ",217))+"…":ov;
- return{title:String((tv?x.name:x.title)||"").slice(0,200),original:String((tv?x.original_name:x.original_title)||"").slice(0,200),year:String((tv?x.first_air_date:x.release_date)||"").slice(0,4).replace(/\D/g,""),kind,genres,about,poster:p,pop:+x.popularity||0};
+ return{tid:+x.id||0,tv,title:String((tv?x.name:x.title)||"").slice(0,200),original:String((tv?x.original_name:x.original_title)||"").slice(0,200),year:String((tv?x.first_air_date:x.release_date)||"").slice(0,4).replace(/\D/g,""),kind,genres,about,poster:p,pop:+x.popularity||0};
 }
 async function suggest(q){
  if(sCache[q]){showSugg(sCache[q]);return}
@@ -158,7 +158,8 @@ $("sugg").addEventListener("click",e=>{
  if(s.year)$("fYear").value=s.year;$("fKind").value=s.kind;setGenres(s.genres);
  if(!$("fNote").value.trim()&&s.about)$("fNote").value=s.about;
  if(s.poster)poster=IMG+"w342"+s.poster;
- $("sugg").innerHTML="";renderCov();
+ tmdb=s.tid?{id:s.tid,tv:!!s.tv}:null;
+ $("sugg").innerHTML="";renderCov();seasonVis();if(s.tv&&$("fSeason").value)loadSeason();
 });
 
 let upBusy=false;
@@ -190,7 +191,16 @@ $("dlg").addEventListener("paste",e=>{const f=[...(e.clipboardData&&e.clipboardD
 $("dlg").addEventListener("dragover",e=>e.preventDefault());
 $("dlg").addEventListener("drop",e=>{const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();uploadCover(f)}});
 ["fName","fYear"].forEach(i=>$(i).addEventListener("input",()=>{if(!poster)renderCov()}));
-$("fKind").addEventListener("change",()=>{if(!poster)renderCov()});
+$("fKind").addEventListener("change",()=>{if(!poster)renderCov();seasonVis()});
+const TVK=["series","toon","anime"];
+function seasonVis(){const on=TVK.includes($("fKind").value);$("fSeasonL").hidden=!on;$("fSeasonS").hidden=!on}
+let seasonCtl=null;
+async function loadSeason(){const n=+$("fSeason").value;if(!tmdb||!tmdb.tv||!tmdb.id||!(n>0))return;if(seasonCtl)seasonCtl.abort();const ctl=new AbortController();seasonCtl=ctl;
+ try{const r=await fetch("https://api.themoviedb.org/3/tv/"+tmdb.id+"/season/"+n+"?language=ru-RU&api_key="+TMDB_KEY,{signal:ctl.signal});if(!r.ok){$("fCovS").textContent="В TMDB нет такого сезона, обложку можно добавить вручную";return}const j=await r.json();
+  if(typeof j.poster_path==="string"&&/^\/[A-Za-z0-9_.-]+$/.test(j.poster_path)){poster=IMG+"w342"+j.poster_path;$("fCovS").textContent="Обложка сезона подставлена";renderCov()}
+  const y=String(j.air_date||"").slice(0,4);if(/^\d{4}$/.test(y))$("fYear").value=y;
+ }catch(e){}}
+$("fSeason").addEventListener("change",loadSeason);
 function needDb(){if(!db){toast("Нет связи с базой, попробуйте позже");return false}return true}
 
 $("form").addEventListener("submit",async e=>{
@@ -199,7 +209,8 @@ $("form").addEventListener("submit",async e=>{
  if(!needDb())return;abortS();
  const y=$("fYear").value.replace(/\D/g,"").slice(0,4);
  if(upBusy){toast("Подождите, картинка ещё загружается");$("fSave").disabled=false;return}
- const data={p:poster,t,o:orig,y,k:$("fKind").value,n:$("fNote").value.trim(),g:[...$("fGenres").querySelectorAll('button[aria-pressed="true"]')].map(b=>b.dataset.g)};
+ const sn=TVK.includes($("fKind").value)?Math.max(0,Math.min(99,parseInt($("fSeason").value,10)||0)):0;
+ const data={s:sn,tm:tmdb&&tmdb.tv?tmdb.id:0,p:poster,t,o:orig,y,k:$("fKind").value,n:$("fNote").value.trim(),g:[...$("fGenres").querySelectorAll('button[aria-pressed="true"]')].map(b=>b.dataset.g)};
  $("fSave").disabled=true;
  try{
   if(editId){await updateDoc(doc(fs,"titles",editId),data)}
@@ -219,6 +230,7 @@ $("grid").addEventListener("click",async e=>{
  }
  const act=b.dataset.act;
  if(act==="edit")return openForm(it);
+ if(act==="next"){openForm({...it,_new:true,s:it.s+1,n:"",y:"",w:false,r:{}});if(it.tm)loadSeason();return}
  if(act==="del"){delId=id;$("delText").textContent=`«${it.t}» исчезнет из списка у вас обоих.`;$("dlgDel").showModal();return}
  if(act==="watch"||act==="unwatch"){
   if(!needDb())return;
@@ -282,7 +294,7 @@ function start(u){
  $("status").textContent="Загружаем список…";
  unsub=onSnapshot(collection(fs,"titles"),snap=>{
   loaded=true;
-  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(String):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);
+  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(String):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),tm:Math.max(0,parseInt(x.tm,10)||0),p:okP(x.p)?x.p:""}}).filter(i=>i.t);
   $("status").textContent=snap.metadata.fromCache?"Без интернета: показываю сохранённое":"Синхронизировано: изменения сразу видны вам обоим";
   resolveNames();renderAll();
  },err=>{$("status").textContent=err&&err.code==="permission-denied"?"Нет доступа к базе":"Не удалось загрузить список";});

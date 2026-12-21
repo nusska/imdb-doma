@@ -85,7 +85,8 @@
    <label>Год<input id="fYear" inputmode="numeric" maxlength="4" autocomplete="off"></label>
   </div>
   <div class="sugg" id="sugg" aria-live="polite"></div>
-  <label>Тип<select id="fKind"></select></label>
+  <div class="row2"><label>Тип<select id="fKind"></select></label><label id="fSeasonL" hidden>Сезон<input id="fSeason" type="number" min="1" max="99" inputmode="numeric" placeholder="1"></label></div>
+  <small id="fSeasonS" class="meta" hidden>Каждый сезон добавляется отдельной карточкой, чтобы оценивать его отдельно.</small>
   <div><label style="margin-bottom:6px">Обложка</label><div class="pv"><div class="cov" id="fCov"></div><div class="b"><button type="button" class="btn sec" id="fUp">Загрузить картинку</button><a class="btn small gl" id="fGl" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener">Найти в Google</a><div class="urlrow"><input type="url" id="fUrl" placeholder="или вставьте ссылку на картинку" autocomplete="off"><button type="button" class="btn sec" id="fUrlOk">OK</button></div><button type="button" class="btn small" id="fRm" hidden>Убрать</button><input type="file" id="fFile" accept="image/*" hidden><small id="fCovS">Постер подставится сам, когда выберете фильм из подсказок. Можно загрузить свою картинку, вставить через Ctrl+V или дать ссылку.</small></div></div></div>
   <div><label style="margin-bottom:6px">Жанры</label><div class="fg" id="fGenres"></div></div>
   <label>Заметка<textarea id="fNote" maxlength="500" placeholder="О чём, кто посоветовал, где смотреть…"></textarea></label>
