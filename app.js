@@ -41,7 +41,7 @@ function renderBanner(){
 function renderStats(){
  const w=items.filter(i=>i.w),rated=w.map(avg).filter(Boolean);
  const a=rated.length?(rated.reduce((x,y)=>x+y,0)/rated.length).toFixed(1):"–";
- $("stats").innerHTML=[[items.length-w.length,"хотим посмотреть"],[w.length,"посмотрели"],[a,"средняя оценка"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
+ $("stats").innerHTML=[[items.length-w.length,"хотим посмотреть"],[w.length,"посмотрели"],[a,"средняя оценка"]].map(([b,s],i)=>i===2?`<button type="button" class="statBtn" id="statAvg" title="Подробнее"><b>${b}</b><span>${s} ›</span></button>`:`<div><b>${b}</b><span>${s}</span></div>`).join("");
 }
 function filtered(){
  const q=st.q.trim().toLowerCase();
@@ -69,7 +69,7 @@ function card(it){
  const rates=it.w?`<div class="rates">${me?rateRow(it,me,"Моя оценка"):""}${others.map(u=>rateRow(it,u,personName(u))).join("")}</div>`:"";
  return `<article class="card ${it.w?"w":""}" data-id="${esc(it.id)}">${cover(it)}<div class="cb">
  <div class="ch"><div><div class="kind">${esc(it.k==="anime"?(it.s?"Аниме-сериал":"Аниме-фильм"):kindName(it.k))}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}${it.s?` <span class="ssn">· ${it.s} сезон</span>`:""}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
- ${a?`<div class="avg">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></div>`:""}</div>
+ ${a?`<button type="button" class="avg" data-act="avg" title="Кто как оценил">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></button>`:""}</div>
  ${(it.g||[]).length?`<div class="tags">${it.g.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
  ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
  ${rates}
@@ -232,6 +232,7 @@ $("grid").addEventListener("click",async e=>{
   return;
  }
  const act=b.dataset.act;
+ if(act==="avg")return showAvgTitle(it);
  if(act==="edit")return openForm(it);
  if(act==="next"){openForm({...it,_new:true,s:it.s+1,n:"",y:"",w:false,r:{}});if(it.tm)loadSeason();return}
  if(act==="del"){delId=id;$("delText").textContent=`«${it.t}» исчезнет из списка у вас обоих.`;$("dlgDel").showModal();return}
@@ -396,3 +397,33 @@ $("thDel").addEventListener("click",async()=>{
 });
 
 $("chat").addEventListener("keydown",e=>{const sp=e.target.closest("[data-sp]");if(sp&&(e.key==="Enter"||e.key===" ")){e.preventDefault();revealed.add(sp.dataset.sp);renderChat()}});
+
+/* ===== Подробные оценки ===== */
+const fmt=n=>n?n.toFixed(1).replace(/\.0$/,""):"–";
+const nameOf=u=>u===me?myName+" (я)":personName(u);
+function avgRow(name,val,sub){return `<div class="ar"><span>${esc(name)}</span><b>${fmt(val)}</b>${sub?`<small>${esc(sub)}</small>`:""}</div>`}
+function showAvgTitle(it){
+ $("avgT").textContent=it.t+(it.s?" · "+it.s+" сезон":"");
+ const ent=Object.entries(it.r||{}).filter(([,v])=>v>0);
+ let h=`<div class="abig"><b>${fmt(avg(it))}</b><span>общая оценка</span></div>`+ent.map(([u,v])=>avgRow(nameOf(u),v,"")).join("");
+ if(ent.length===2){const d=Math.abs(ent[0][1]-ent[1][1]);h+=`<p class="meta center">${d===0?"Вы оценили одинаково 💞":d<=2?"Почти совпали":"Мнения разошлись на "+d}</p>`}
+ if(ent.length<2)h+=`<p class="meta center">Второй оценки пока нет</p>`;
+ $("avgBody").innerHTML=h;$("dlgAvg").showModal();
+}
+function showAvgAll(){
+ $("avgT").textContent="Наши оценки";
+ const w=items.filter(i=>i.w);const per={};const both=[];
+ for(const it of w){const e=Object.entries(it.r||{}).filter(([,v])=>v>0);for(const [u,v] of e)(per[u]||(per[u]=[])).push(v);if(e.length===2)both.push([it,Math.abs(e[0][1]-e[1][1])])}
+ const rated=w.map(avg).filter(Boolean);const all=rated.length?rated.reduce((a,b)=>a+b,0)/rated.length:0;
+ let h=`<div class="abig"><b>${fmt(all)}</b><span>общая средняя на двоих · ${rated.length} оценено</span></div>`;
+ const us=Object.keys(per).sort((a,b)=>(a===me?-1:b===me?1:0));
+ h+=us.map(u=>{const v=per[u];return avgRow(nameOf(u),v.reduce((a,b)=>a+b,0)/v.length,v.length+" оценок")}).join("");
+ if(us.length<2)h+=`<p class="meta center">Когда второй тоже начнёт ставить оценки, здесь появится его средняя</p>`;
+ if(both.length){both.sort((a,b)=>b[1]-a[1]);const top=both.filter(x=>x[1]>=3).slice(0,3);const same=both.filter(x=>x[1]===0).length;
+  h+=`<p class="meta center">Совпали полностью: ${same} из ${both.length}</p>`;
+  if(top.length)h+=`<div class="adis"><b>Сильнее всего разошлись</b>${top.map(([it,d])=>`<span>${esc(it.t)}${it.s?" · "+it.s+" сез.":""} — на ${d}</span>`).join("")}</div>`;}
+ $("avgBody").innerHTML=h;$("dlgAvg").showModal();
+}
+$("stats").addEventListener("click",e=>{if(e.target.closest("#statAvg"))showAvgAll()});
+$("avgOk").addEventListener("click",()=>$("dlgAvg").close());
+$("dlgAvg").addEventListener("click",e=>{if(e.target===$("dlgAvg"))$("dlgAvg").close()});
