@@ -15,7 +15,7 @@ const GBAN={"Ужасы":["horror","Ужасы","Страшно, но вмест
 const kindName=k=>(KINDS.find(x=>x[0]===k)||[,,"Другое"])[2];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const st={tab:"all",status:"all",q:"",sort:"new",genres:[]};
+const st={sub:"all",tab:"all",status:"all",q:"",sort:"new",genres:[]};
 try{Object.assign(st,JSON.parse(localStorage.getItem("imdbHomeView")||"{}"))}catch(e){}
 if(!BAN[st.tab])st.tab="all";
 const saveView=()=>{try{localStorage.setItem("imdbHomeView",JSON.stringify(st))}catch(e){}};
@@ -44,8 +44,8 @@ function renderStats(){
 }
 function filtered(){
  const q=st.q.trim().toLowerCase();
- let l=items.filter(i=>(st.tab==="all"||i.k===st.tab)&&(st.status==="all"||(st.status==="done"?i.w:!i.w))&&(!st.genres.length||st.genres.every(g=>(i.g||[]).includes(g)))&&(!q||(i.t+" "+(i.o||"")+" "+(i.n||"")).toLowerCase().includes(q)));
- const by={new:(a,b)=>(b.at||0)-(a.at||0),name:(a,b)=>a.t.localeCompare(b.t,"ru"),rate:(a,b)=>avg(b)-avg(a)||(b.at||0)-(a.at||0),year:(a,b)=>(+b.y||0)-(+a.y||0)};
+ let l=items.filter(i=>(st.tab==="all"||i.k===st.tab)&&(st.tab!=="anime"||st.sub==="all"||(st.sub==="s"?i.s>0:!i.s))&&(st.status==="all"||(st.status==="done"?i.w:!i.w))&&(!st.genres.length||st.genres.every(g=>(i.g||[]).includes(g)))&&(!q||(i.t+" "+(i.o||"")+" "+(i.n||"")).toLowerCase().includes(q)));
+ const by={new:(a,b)=>(a.t===b.t&&a.s&&b.s)?a.s-b.s:(b.at||0)-(a.at||0),name:(a,b)=>a.t.localeCompare(b.t,"ru")||(a.s||0)-(b.s||0),rate:(a,b)=>avg(b)-avg(a)||(b.at||0)-(a.at||0),year:(a,b)=>(+b.y||0)-(+a.y||0)};
  return l.sort(by[st.sort]||by.new);
 }
 function personName(id){return id===me?"Я":(names[id]||"Второй")}
@@ -67,7 +67,7 @@ function card(it){
  const others=Object.keys(it.r||{}).filter(u=>u!==me&&it.r[u]>0);
  const rates=it.w?`<div class="rates">${me?rateRow(it,me,"Моя оценка"):""}${others.map(u=>rateRow(it,u,personName(u))).join("")}</div>`:"";
  return `<article class="card ${it.w?"w":""}" data-id="${esc(it.id)}">${cover(it)}<div class="cb">
- <div class="ch"><div><div class="kind">${esc(kindName(it.k))}${it.s?` · <b class="ssn">${it.s} сезон</b>`:""}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
+ <div class="ch"><div><div class="kind">${esc(it.k==="anime"?(it.s?"Аниме-сериал":"Аниме-фильм"):kindName(it.k))}${it.s?` · <b class="ssn">${it.s} сезон</b>`:""}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
  ${a?`<div class="avg">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></div>`:""}</div>
  ${(it.g||[]).length?`<div class="tags">${it.g.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
  ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
@@ -85,10 +85,12 @@ function renderGrid(){
   :`<div class="empty"><img src="st/empty.webp" alt="Котик просит внимания" width="336" height="318"><b>Тут пока пусто</b>Нажмите «+ Добавить», чтобы внести первый фильм или сериал.</div>`;
 }
 function resolveNames(){for(const it of items)for(const [u,n] of Object.entries(it.nm||{}))if(u!==me&&n)names[u]=String(n).slice(0,30)}
-function renderAll(){renderTabs();renderGenres();renderStats();renderGrid();$("q").value=st.q;$("sort").value=st.sort;document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===st.status))}
+function renderAll(){renderTabs();renderSub();renderGenres();renderStats();renderGrid();$("q").value=st.q;$("sort").value=st.sort;document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===st.status))}
 
 /* filters */
-$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.tab=b.dataset.k;saveView();renderTabs();renderGrid()});
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.tab=b.dataset.k;saveView();renderTabs();renderSub();renderGrid()});
+function renderSub(){$("sub").hidden=st.tab!=="anime";const an=items.filter(i=>i.k==="anime");const c={all:an.length,f:an.filter(i=>!i.s).length,s:an.filter(i=>i.s>0).length};document.querySelectorAll("#sub button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.u===st.sub);b.dataset.c=c[b.dataset.u]})}
+$("sub").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.sub=b.dataset.u;renderSub();renderGrid()});
 $("genres").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.g;st.genres=g?(st.genres.includes(g)?st.genres.filter(x=>x!==g):[...st.genres,g]):[];saveView();renderGenres();renderGrid()});
 $("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.status=b.dataset.s;saveView();renderAll()});
 $("q").addEventListener("input",e=>{st.q=e.target.value;saveView();renderGrid()});
