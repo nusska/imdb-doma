@@ -9,9 +9,9 @@ const auth=getAuth(fbApp);
 let fs;try{fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(fbApp,{})}
 
 const KINDS=[["movie","Фильмы","Фильм"],["cartoon","Мультфильмы","Мультфильм"],["series","Сериалы","Сериал"],["toon","Мультсериалы","Мультсериал"],["anime","Аниме","Аниме"]];
-const GENRES=["Детектив","Триллер","Приключения","Комедия","Драма","Ужасы","Фантастика","Фэнтези","Боевик","Мелодрама","Криминал","Мистика","Семейный","Исторический","Военный","Мюзикл","Спорт","Биография","Вестерн","Документальный"];
+const GENRES=["Детектив","Триллер","Приключения","Комедия","Драма","Ужасы","Фантастика","Фэнтези","Боевик","Романтика","Криминал","Мистика","Семейный","Исторический","Военный","Мюзикл","Спорт","Биография","Вестерн","Документальный"];
 const BAN={all:["all","Всё вместе","Все фильмы, мультики и сериалы в одном месте"],movie:["movie","Фильмы","Плед, подушка и что-нибудь хорошее"],cartoon:["cartoon","Мультфильмы","Для настроения «сказка»"],series:["series","Сериалы","Ещё одну серию… и вот уже доброе утро"],toon:["toon","Мультсериалы","Уютные серии в обнимку"],anime:["anime1","Аниме","Наши любимые герои в полосочку"]};
-const GBAN={"Ужасы":["horror","Ужасы","Страшно, но вместе не страшно"],"Мистика":["witch","Мистика","Немного колдовства на вечер"],"Фэнтези":["witch","Фэнтези","Магия, драконы и котики"],"Мелодрама":["love","Мелодрама","Про любовь"]};
+const GBAN={"Ужасы":["horror","Ужасы","Страшно, но вместе не страшно"],"Мистика":["witch","Мистика","Немного колдовства на вечер"],"Фэнтези":["witch","Фэнтези","Магия, драконы и котики"],"Романтика":["love","Романтика","Про любовь"]};
 const kindName=k=>(KINDS.find(x=>x[0]===k)||[,,"Другое"])[2];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -116,7 +116,7 @@ $("addBtn").addEventListener("click",()=>openForm(null));
 $("fCancel").addEventListener("click",()=>{abortS();$("dlg").close()});
 
 /* autosuggest via TMDB */
-const TG={28:["Боевик"],12:["Приключения"],35:["Комедия"],80:["Криминал"],99:["Документальный"],18:["Драма"],10751:["Семейный"],14:["Фэнтези"],36:["Исторический"],27:["Ужасы"],10402:["Мюзикл"],9648:["Детектив"],10749:["Мелодрама"],878:["Фантастика"],53:["Триллер"],10752:["Военный"],37:["Вестерн"],10759:["Боевик","Приключения"],10765:["Фантастика","Фэнтези"],10768:["Военный"],10762:["Семейный"]};
+const TG={28:["Боевик"],12:["Приключения"],35:["Комедия"],80:["Криминал"],99:["Документальный"],18:["Драма"],10751:["Семейный"],14:["Фэнтези"],36:["Исторический"],27:["Ужасы"],10402:["Мюзикл"],9648:["Детектив"],10749:["Романтика"],878:["Фантастика"],53:["Триллер"],10752:["Военный"],37:["Вестерн"],10759:["Боевик","Приключения"],10765:["Фантастика","Фэнтези"],10768:["Военный"],10762:["Семейный"]};
 const IMG="https://image.tmdb.org/t/p/";
 function hint(t){$("sugg").innerHTML=`<div class="hint">${esc(t)}</div>`}
 function showSugg(list){
@@ -296,7 +296,7 @@ function start(u){
  $("status").textContent="Загружаем список…";
  unsub=onSnapshot(collection(fs,"titles"),snap=>{
   loaded=true;
-  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(String):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),tm:Math.max(0,parseInt(x.tm,10)||0),p:okP(x.p)?x.p:""}}).filter(i=>i.t);
+  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),tm:Math.max(0,parseInt(x.tm,10)||0),p:okP(x.p)?x.p:""}}).filter(i=>i.t);
   $("status").textContent=snap.metadata.fromCache?"Без интернета: показываю сохранённое":"Синхронизировано: изменения сразу видны вам обоим";
   resolveNames();renderAll();
  },err=>{$("status").textContent=err&&err.code==="permission-denied"?"Нет доступа к базе":"Не удалось загрузить список";});
