@@ -3,6 +3,7 @@ import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signInWith
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,onSnapshot,doc,setDoc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const FB={apiKey:"AIzaSyDucY-VMS8Lht0IY0FkSUsE13KewPSTdCk",authDomain:"imdb-doma.firebaseapp.com",projectId:"imdb-doma",storageBucket:"imdb-doma.firebasestorage.app",messagingSenderId:"603384765431",appId:"1:603384765431:web:c1cf438b3c540c0bd4acf2"};
 const TMDB_KEY="70801cd9adde81ed5e85aed37083a5fa";
+const NICK={"shepelenkoangelina9@gmail.com":"Ангелочек","clavon03@gmail.com":"Тигрёнок"};
 const ALLOWED=["shepelenkoangelina9@gmail.com","clavon03@gmail.com"];
 const fbApp=initializeApp(FB);
 const auth=getAuth(fbApp);
@@ -48,7 +49,7 @@ function filtered(){
  const by={new:(a,b)=>(a.t===b.t&&a.s&&b.s)?a.s-b.s:(b.at||0)-(a.at||0),name:(a,b)=>a.t.localeCompare(b.t,"ru")||(a.s||0)-(b.s||0),rate:(a,b)=>avg(b)-avg(a)||(b.at||0)-(a.at||0),year:(a,b)=>(+b.y||0)-(+a.y||0)};
  return l.sort(by[st.sort]||by.new);
 }
-function personName(id){return id===me?"Я":(names[id]||"Второй")}
+function personName(id){if(id===me)return"Я";const nk=Object.values(NICK);if(nk.includes(myName))return nk.find(n=>n!==myName);return names[id]||"Второй"}
 function rateRow(it,uid,label){
  const v=(it.r||{})[uid]||0,mine=uid===me;
  return `<div class="rate"><span class="who" title="${esc(label)}">${esc(label)}</span><div class="dots" ${mine?"":'aria-disabled="true"'} role="group" aria-label="Оценка: ${esc(label)}">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" ${mine?`data-rate="${n}"`:"disabled"} class="${n<=v?"on":""}" aria-label="${n} из 10">${n}</button>`).join("")}</div></div>`;
@@ -289,7 +290,7 @@ function start(u){
  if(!u){if(unsub){unsub();unsub=null}showLogin("");return}
  if(!isAllowed(u)){showLogin("Аккаунт "+(u.email||"")+" не в списке. Войдите с другим.");return}
  if(!u.emailVerified){showLogin("",true);return}
- me=u.uid;myName=(u.displayName||u.email.split("@")[0]).split(" ")[0];db=fs;
+ me=u.uid;myName=NICK[(u.email||"").toLowerCase()]||(u.displayName||u.email.split("@")[0]).split(" ")[0];db=fs;
  $("meName").textContent="Вы вошли как "+myName;
  $("login").hidden=true;$("app").hidden=false;
  if(unsub)return;
