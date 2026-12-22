@@ -20,7 +20,7 @@ const st={sub:"all",tab:"all",status:"all",q:"",sort:"new",genres:[]};
 try{Object.assign(st,JSON.parse(localStorage.getItem("imdbHomeView")||"{}"))}catch(e){}
 if(!BAN[st.tab])st.tab="all";
 const saveView=()=>{try{localStorage.setItem("imdbHomeView",JSON.stringify(st))}catch(e){}};
-let items=[],db=null,me=null,myName="",names={},loaded=false,editId=null,delId=null,animeImg="anime"+(1+Math.floor(Math.random()*5));
+let allItems=[],pers=null,items=[],db=null,me=null,myName="",names={},loaded=false,editId=null,delId=null,animeImg="anime"+(1+Math.floor(Math.random()*5));
 
 function toast(t,img){$("toastT").textContent=t;$("toastImg").style.display=img?"block":"none";if(img)$("toastImg").src="st/"+img+".webp";const e=$("toast");e.style.display="flex";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)}
 function avg(it){const v=Object.values(it.r||{}).filter(n=>n>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0}
@@ -85,7 +85,7 @@ function renderGrid(){
   ?`<div class="empty"><img src="st/none.webp" alt="Тигрёнок утешает котика" width="316" height="232"><b>Ничего не нашлось</b>Попробуйте другой раздел или сбросьте фильтры.</div>`
   :`<div class="empty"><img src="st/empty.webp" alt="Котик просит внимания" width="336" height="318"><b>Тут пока пусто</b>Нажмите «+ Добавить», чтобы внести первый фильм или сериал.</div>`;
 }
-function resolveNames(){for(const it of items)for(const [u,n] of Object.entries(it.nm||{}))if(u!==me&&n)names[u]=String(n).slice(0,30)}
+function resolveNames(){for(const it of allItems)for(const [u,n] of Object.entries(it.nm||{}))if(u!==me&&n)names[u]=String(n).slice(0,30)}
 function renderAll(){renderTabs();renderSub();renderGenres();renderStats();renderGrid();$("q").value=st.q;$("sort").value=st.sort;document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===st.status))}
 
 /* filters */
@@ -219,7 +219,7 @@ $("form").addEventListener("submit",async e=>{
  $("fSave").disabled=true;
  try{
   if(editId){await updateDoc(doc(fs,"titles",editId),data)}
-  else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);await setDoc(doc(fs,"titles",id),{...data,w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()})}
+  else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);await setDoc(doc(fs,"titles",id),{...data,...ownF(),w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()})}
   $("dlg").close();toast(editId?"Сохранено":"Добавлено в список");
  }catch(err){toast("Не удалось сохранить")}
  $("fSave").disabled=false;
@@ -301,7 +301,7 @@ function start(u){
  $("status").textContent="Загружаем список…";
  unsub=onSnapshot(collection(fs,"titles"),snap=>{
   loaded=true;
-  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),tm:Math.max(0,parseInt(x.tm,10)||0),mv:Math.max(0,parseInt(x.mv,10)||0),col:parseInt(x.col,10)||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);
+  allItems=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),own:x.own?String(x.own):"",tm:Math.max(0,parseInt(x.tm,10)||0),mv:Math.max(0,parseInt(x.mv,10)||0),col:parseInt(x.col,10)||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);applyView();
   $("status").textContent=snap.metadata.fromCache?"Без интернета: показываю сохранённое":"Синхронизировано: изменения сразу видны вам обоим";
   resolveNames();renderAll();colQueue();
  },err=>{$("status").textContent=err&&err.code==="permission-denied"?"Нет доступа к базе":"Не удалось загрузить список";});
@@ -432,7 +432,7 @@ $("avgOk").addEventListener("click",()=>$("dlgAvg").close());
 $("dlgAvg").addEventListener("click",e=>{if(e.target===$("dlgAvg"))$("dlgAvg").close()});
 /* Плавающая кнопка «Добавить» */
 {let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY,b=$("addBtn");if(y>lastY+4&&y>120)b.classList.add("away");else if(y<lastY-2||y<120)b.classList.remove("away");lastY=y},{passive:true});
- new MutationObserver(()=>{$("addBtn").hidden=!$("theo").hidden}).observe($("theo"),{attributes:true,attributeFilter:["hidden"]});}
+ new MutationObserver(()=>{$("addBtn").hidden=!$("theo").hidden||pers==="other"}).observe($("theo"),{attributes:true,attributeFilter:["hidden"]});}
 
 /* ===== Франшизы (коллекции TMDB) ===== */
 const isMovie=i=>!i.s&&!i.tm&&(i.k==="movie"||i.k==="cartoon"||i.k==="anime");
@@ -442,7 +442,7 @@ async function colQueue(){
  if(colBusy)return;colBusy=true;
  try{
   for(;;){
-   const it=items.find(i=>isMovie(i)&&!i.col&&!colTried.has(i.id));
+   const it=allItems.find(i=>isMovie(i)&&!i.col&&!colTried.has(i.id));
    if(!it)break;colTried.add(it.id);
    try{
     let mv=it.mv;
@@ -532,7 +532,7 @@ async function addAdapt(list){
  try{
   for(const m of list){
    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-   await setDoc(doc(fs,"titles",id),{s:m.tv?1:0,tm:m.tv?m.tid:0,mv:m.tv?0:m.tid,col:0,p:m.poster?IMG+"w342"+m.poster:"",t:m.title,o:m.original||"",y:m.year||"",k:m.kind,n:m.about||"",g:m.genres||[],w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()});
+   await setDoc(doc(fs,"titles",id),{...ownF(),s:m.tv?1:0,tm:m.tv?m.tid:0,mv:m.tv?0:m.tid,col:0,p:m.poster?IMG+"w342"+m.poster:"",t:m.title,o:m.original||"",y:m.year||"",k:m.kind,n:m.about||"",g:m.genres||[],w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()});
   }
   $("dlgAd").close();toast("Добавлено: "+list.length);
  }catch(e){toast("Не удалось добавить")}
@@ -542,3 +542,20 @@ $("adSel").addEventListener("click",()=>addAdapt([...$("adBody").querySelectorAl
 $("adAll").addEventListener("click",()=>addAdapt(adList.filter(m=>!inList(m))));
 $("adOk").addEventListener("click",()=>$("dlgAd").close());
 $("dlgAd").addEventListener("click",e=>{if(e.target===$("dlgAd"))$("dlgAd").close()});
+
+/* ===== Личный просмотр ===== */
+const otherNick=()=>Object.values(NICK).find(n=>n!==myName)||"Второго";
+const ownF=()=>pers==="me"&&me?{own:me}:{};
+function applyView(){items=allItems.filter(i=>pers===null?!i.own:pers==="me"?i.own===me:(i.own&&i.own!==me))}
+function setPers(v){
+ pers=v;applyView();
+ const on=pers!==null;$("persBar").hidden=!on;document.body.classList.toggle("persMode",on);
+ $("persOther").textContent=otherNick();$("persSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.o===pers));
+ $("persT").textContent=pers==="me"?"Мой личный список ("+myName+")":pers==="other"?"Личный список: "+otherNick():"";
+ $("persBtn").textContent=on?"Общий список":"Личное";
+ $("addBtn").hidden=pers==="other"||!$("theo").hidden;
+ renderAll();if(on)$("persBar").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("persBtn").addEventListener("click",()=>{if(!$("theo").hidden)thShow(false);setPers(pers===null?"me":null)});
+$("persExit").addEventListener("click",()=>setPers(null));
+$("persSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(b)setPers(b.dataset.o)});

@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 </head>
 <body>
 
@@ -31,6 +31,7 @@
      <button class="btn add" id="addBtn" type="button">+ Добавить</button>
      <button class="btn ghost" id="rnd" type="button">Рандомайзер</button>
      <button class="btn ghost" id="theoBtn" type="button">Догадки</button>
+     <button class="btn ghost" id="persBtn" type="button">Личное</button>
     </div>
    </div>
    <img class="heroImg" src="st/hero.webp" alt="Тигрёнок и котик с бургером и колой" width="576" height="424">
@@ -42,6 +43,11 @@
 </header>
 
 <main class="wrap">
+ <div class="persBar" id="persBar" hidden>
+  <div><b id="persT">Личный просмотр</b><span>Фильмы, которые каждый смотрит сам. Видно вам обоим.</span></div>
+  <div class="seg" id="persSeg" role="group" aria-label="Чей список"><button type="button" data-o="me" aria-pressed="true">Мой</button><button type="button" data-o="other" aria-pressed="false" id="persOther">Второго</button></div>
+  <button type="button" class="btn small" id="persExit">← Общий список</button>
+ </div>
  <div class="bar">
   <input type="search" id="q" placeholder="Поиск по названию или заметке" aria-label="Поиск">
   <div class="seg" id="seg" role="group" aria-label="Статус">
@@ -155,6 +161,6 @@
 </div>
 <div class="toast" id="toast" role="status"><img id="toastImg" src="st/watched.webp" alt="" width="56" height="39"><span id="toastT"></span></div>
 
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>
