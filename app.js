@@ -544,18 +544,22 @@ $("adOk").addEventListener("click",()=>$("dlgAd").close());
 $("dlgAd").addEventListener("click",e=>{if(e.target===$("dlgAd"))$("dlgAd").close()});
 
 /* ===== Личный просмотр ===== */
-const otherNick=()=>Object.values(NICK).find(n=>n!==myName)||"Второго";
+const otherNick=()=>Object.values(NICK).find(n=>n!==myName)||"Тигрёнок";
 const ownF=()=>pers==="me"&&me?{own:me}:{};
 function applyView(){items=allItems.filter(i=>pers===null?!i.own:pers==="me"?i.own===me:(i.own&&i.own!==me))}
+const SUB0=$("heroSub").textContent;
 function setPers(v){
  pers=v;applyView();
- const on=pers!==null;$("persBar").hidden=!on;document.body.classList.toggle("persMode",on);
- $("persOther").textContent=otherNick();$("persSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.o===pers));
- $("persT").textContent=pers==="me"?"Мой личный список ("+myName+")":pers==="other"?"Личный список: "+otherNick():"";
- $("persBtn").textContent=on?"Общий список":"Личное";
+ const on=pers!==null,who=pers==="me"?myName:otherNick();
+ $("persBar").hidden=!on;document.body.classList.toggle("persMode",on);
+ $("persSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",on&&b.dataset.n===who));
+ $("persT").textContent=on?"Личный список: "+who:"";
+ $("h1").textContent=on?"Личный просмотр":"IMDB дома";
+ $("heroSub").textContent=on?"У каждого свой список того, что смотрит сам. Свои записи добавляете вы, а список другого можно смотреть и оценивать.":SUB0;
+ $("persBtn").textContent=on?"← Общий список":"Личное";
  $("addBtn").hidden=pers==="other"||!$("theo").hidden;
- renderAll();if(on)$("persBar").scrollIntoView({behavior:"smooth",block:"start"});
+ renderAll();window.scrollTo({top:0,behavior:"smooth"});
 }
 $("persBtn").addEventListener("click",()=>{if(!$("theo").hidden)thShow(false);setPers(pers===null?"me":null)});
 $("persExit").addEventListener("click",()=>setPers(null));
-$("persSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(b)setPers(b.dataset.o)});
+$("persSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(b)setPers(b.dataset.n===myName?"me":"other")});
