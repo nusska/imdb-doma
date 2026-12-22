@@ -74,7 +74,7 @@ function card(it){
  ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
  ${rates}
  <div class="cf">${it.w?`<button type="button" class="btn unwatch" data-act="unwatch">Вернуть в «хотим»</button>`:`<button type="button" class="btn watch" data-act="watch">Посмотрели ✓</button>`}
- ${it.s?`<button type="button" class="btn small" data-act="next">+ ${it.s+1} сезон</button>`:""}<button type="button" class="btn small" data-act="edit">Изменить</button><button type="button" class="btn small" data-act="del">Удалить</button></div>
+ ${it.s?`<button type="button" class="btn small" data-act="next">+ ${it.s+1} сезон</button>`:it.col>0?`<button type="button" class="btn small" data-act="col">+ след. часть</button>`:""}<button type="button" class="btn small" data-act="edit">Изменить</button><button type="button" class="btn small" data-act="del">Удалить</button></div>
  </div></article>`;
 }
 function renderGrid(){
@@ -102,10 +102,10 @@ $("fKind").innerHTML=KINDS.map(k=>`<option value="${k[0]}">${k[2]}</option>`).jo
 $("fGenres").innerHTML=GENRES.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="false">${g}</button>`).join("");
 $("fGenres").addEventListener("click",e=>{const b=e.target.closest("button");if(b)b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true")});
 const setGenres=gs=>$("fGenres").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",gs.includes(b.dataset.g)));
-let tmdb=null,poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
+let formMv=-1,tmdb=null,poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
 function abortS(){clearTimeout(sTimer);if(sCtl)sCtl.abort();sCtl=null}
 function openForm(it){
- editId=it&&!it._new?it.id:null;orig=it?(it.o||""):"";tmdb=it&&it.tm?{id:it.tm,tv:true}:null;$("fSeason").value=it&&it.s?it.s:"";
+ editId=it&&!it._new?it.id:null;orig=it?(it.o||""):"";tmdb=it&&it.tm?{id:it.tm,tv:true}:it&&it.mv?{id:it.mv,tv:false}:null;formMv=it&&!it._new?(it.mv||0):-1;$("fSeason").value=it&&it.s?it.s:"";
  $("fTitle").textContent=it&&!it._new?"Изменить":"Добавить";
  $("fName").value=it?it.t:"";$("fYear").value=it?(it.y||""):"";$("fNote").value=it?(it.n||""):"";
  $("fKind").value=it?it.k:(st.tab!=="all"?st.tab:"movie");
@@ -213,7 +213,8 @@ $("form").addEventListener("submit",async e=>{
  const y=$("fYear").value.replace(/\D/g,"").slice(0,4);
  if(upBusy){toast("Подождите, картинка ещё загружается");$("fSave").disabled=false;return}
  const sn=TVK.includes($("fKind").value)?Math.max(0,Math.min(99,parseInt($("fSeason").value,10)||0)):0;
- const data={s:sn,tm:tmdb&&tmdb.tv?tmdb.id:0,p:poster,t,o:orig,y,k:$("fKind").value,n:$("fNote").value.trim(),g:[...$("fGenres").querySelectorAll('button[aria-pressed="true"]')].map(b=>b.dataset.g)};
+ const mvId=tmdb&&!tmdb.tv?tmdb.id:0;
+ const data={s:sn,tm:tmdb&&tmdb.tv?tmdb.id:0,mv:mvId,...(mvId!==formMv?{col:0}:{}),p:poster,t,o:orig,y,k:$("fKind").value,n:$("fNote").value.trim(),g:[...$("fGenres").querySelectorAll('button[aria-pressed="true"]')].map(b=>b.dataset.g)};
  $("fSave").disabled=true;
  try{
   if(editId){await updateDoc(doc(fs,"titles",editId),data)}
@@ -234,6 +235,7 @@ $("grid").addEventListener("click",async e=>{
  const act=b.dataset.act;
  if(act==="avg")return showAvgTitle(it);
  if(act==="edit")return openForm(it);
+ if(act==="col")return showCol(it);
  if(act==="next"){openForm({...it,_new:true,s:it.s+1,n:"",y:"",w:false,r:{}});if(it.tm)loadSeason();return}
  if(act==="del"){delId=id;$("delText").textContent=`«${it.t}» исчезнет из списка у вас обоих.`;$("dlgDel").showModal();return}
  if(act==="watch"||act==="unwatch"){
@@ -298,9 +300,9 @@ function start(u){
  $("status").textContent="Загружаем список…";
  unsub=onSnapshot(collection(fs,"titles"),snap=>{
   loaded=true;
-  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),tm:Math.max(0,parseInt(x.tm,10)||0),p:okP(x.p)?x.p:""}}).filter(i=>i.t);
+  items=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),tm:Math.max(0,parseInt(x.tm,10)||0),mv:Math.max(0,parseInt(x.mv,10)||0),col:parseInt(x.col,10)||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);
   $("status").textContent=snap.metadata.fromCache?"Без интернета: показываю сохранённое":"Синхронизировано: изменения сразу видны вам обоим";
-  resolveNames();renderAll();
+  resolveNames();renderAll();colQueue();
  },err=>{$("status").textContent=err&&err.code==="permission-denied"?"Нет доступа к базе":"Не удалось загрузить список";});
 }
 onAuthStateChanged(auth,start);
@@ -430,3 +432,55 @@ $("dlgAvg").addEventListener("click",e=>{if(e.target===$("dlgAvg"))$("dlgAvg").c
 /* Плавающая кнопка «Добавить» */
 {let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY,b=$("addBtn");if(y>lastY+4&&y>120)b.classList.add("away");else if(y<lastY-2||y<120)b.classList.remove("away");lastY=y},{passive:true});
  new MutationObserver(()=>{$("addBtn").hidden=!$("theo").hidden}).observe($("theo"),{attributes:true,attributeFilter:["hidden"]});}
+
+/* ===== Франшизы (коллекции TMDB) ===== */
+const isMovie=i=>!i.s&&!i.tm&&(i.k==="movie"||i.k==="cartoon"||i.k==="anime");
+const colTried=new Set();let colBusy=false;
+const tmGet=async path=>{const r=await fetch("https://api.themoviedb.org/3/"+path+(path.includes("?")?"&":"?")+"language=ru-RU&api_key="+TMDB_KEY);if(!r.ok)throw new Error("http "+r.status);return r.json()};
+async function colQueue(){
+ if(colBusy)return;colBusy=true;
+ try{
+  for(;;){
+   const it=items.find(i=>isMovie(i)&&!i.col&&!colTried.has(i.id));
+   if(!it)break;colTried.add(it.id);
+   try{
+    let mv=it.mv;
+    if(!mv){
+     const tryQ=async(q,y)=>{const j=await tmGet("search/movie?include_adult=false&query="+encodeURIComponent(q)+(y?"&year="+y:""));return (j.results||[])[0]};
+     const hit=(it.o&&await tryQ(it.o,it.y))||await tryQ(it.t,it.y)||(it.y?await tryQ(it.t,""):null);
+     mv=hit?hit.id:0;
+    }
+    const d=mv?await tmGet("movie/"+mv):null;
+    const col=d&&d.belongs_to_collection?d.belongs_to_collection.id:-1;
+    await updateDoc(doc(fs,"titles",it.id),{mv:mv||0,col});
+   }catch(e){}
+   await new Promise(r=>setTimeout(r,250));
+  }
+ }finally{colBusy=false}
+}
+const colCache={};let colParts=[];
+const normT=t=>String(t||"").toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9]/g,"");
+async function showCol(it){
+ $("colT").textContent="Франшиза";$("colBody").innerHTML='<p class="center">Ищу части…</p>';$("dlgCol").showModal();
+ try{
+  const c=colCache[it.col]||(colCache[it.col]=await tmGet("collection/"+it.col));
+  $("colT").textContent=c.name||"Франшиза";
+  const parts=(c.parts||[]).filter(p=>p.title).sort((a,b)=>String(a.release_date||"9999").localeCompare(String(b.release_date||"9999")));
+  const has=p=>items.find(i=>(i.mv&&i.mv===p.id)||(normT(i.t)===normT(p.title)&&(!i.y||!p.release_date||p.release_date.startsWith(i.y)))||(i.o&&normT(i.o)===normT(p.original_title)&&(!i.y||String(p.release_date||"").startsWith(i.y))));
+  const cur=parts.findIndex(p=>p.id===it.mv);
+  let next=parts.findIndex((p,i)=>i>cur&&!has(p));if(next<0)next=parts.findIndex(p=>!has(p));
+  const now=new Date().toISOString().slice(0,10);
+  colParts=parts.map(p=>({...mapT({...p,media_type:"movie"}),soon:!p.release_date||p.release_date>now}));
+  $("colBody").innerHTML=(next<0?'<p class="center">Все части уже в вашем списке 🎉</p>':"")+'<div class="colList">'+parts.map((p,i)=>{
+   const m=colParts[i],h=has(p);
+   return `<div class="colRow${i===next?" nx":""}">${m.poster?`<img src="${esc(IMG+"w92"+m.poster)}" alt="" loading="lazy">`:'<span class="np"></span>'}<div><b>${esc(m.title)}</b><span>${esc(m.year||"скоро")}${i===next?" · следующая":""}${m.soon?" · ещё не вышла":""}</span></div>${h?`<em>${h.w?"посмотрели ✓":"в списке"}</em>`:`<button type="button" class="btn small" data-i="${i}">+ Добавить</button>`}</div>`}).join("")+"</div>";
+ }catch(e){$("colBody").innerHTML='<p class="center">TMDB не отвечает, попробуйте позже</p>'}
+}
+$("colBody").addEventListener("click",e=>{
+ const b=e.target.closest("button[data-i]");if(!b)return;const m=colParts[+b.dataset.i];if(!m)return;
+ $("dlgCol").close();openForm(null);
+ $("fName").value=m.title;lastQ=m.title;orig=m.original||"";if(m.year)$("fYear").value=m.year;$("fKind").value=m.kind;setGenres(m.genres);
+ if(m.about)$("fNote").value=m.about;if(m.poster)poster=IMG+"w342"+m.poster;tmdb={id:m.tid,tv:false};renderCov();seasonVis();
+});
+$("colOk").addEventListener("click",()=>$("dlgCol").close());
+$("dlgCol").addEventListener("click",e=>{if(e.target===$("dlgCol"))$("dlgCol").close()});
