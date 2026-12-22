@@ -171,6 +171,7 @@ function renderCov(){
  $("fCov").outerHTML=cover({t,k,y:$("fYear").value,p:poster}).replace('class="cov','id="fCov" class="cov');
  $("fGl").href="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(($("fName").value.trim()||"фильм")+" "+($("fYear").value||"")+" постер");
  $("fRm").hidden=!poster;
+ $("fAdapt").hidden=!(tmdb&&tmdb.id);
 }
 async function shrink(file){
  const bmp=await createImageBitmap(file);const sc=Math.min(1,360/Math.max(bmp.width,bmp.height));
@@ -484,3 +485,60 @@ $("colBody").addEventListener("click",e=>{
 });
 $("colOk").addEventListener("click",()=>$("dlgCol").close());
 $("dlgCol").addEventListener("click",e=>{if(e.target===$("dlgCol"))$("dlgCol").close()});
+
+/* ===== Другие экранизации ===== */
+const SRC_JOBS=["Novel","Book","Author","Characters","Short Story","Story","Original Story","Play","Comic Book","Graphic Novel","Theatre Play","Original Concept"];
+let adList=[];
+const srcOf=d=>{const crew=((d.credits||{}).crew||[]).concat(((d.aggregate_credits||{}).crew||[]));return [...new Set(crew.filter(c=>SRC_JOBS.includes(c.job)||(c.jobs||[]).some(j=>SRC_JOBS.includes(j.job))).map(c=>c.id))]};
+const inList=m=>items.find(i=>(m.tv?i.tm===m.tid:i.mv===m.tid)||(normT(i.t)===normT(m.title)&&(!i.y||!m.year||i.y===m.year)));
+$("fAdapt").addEventListener("click",async()=>{
+ if(!tmdb||!tmdb.id)return;
+ const base={id:tmdb.id,tv:tmdb.tv};
+ $("adT").textContent="Другие экранизации";$("adSel").hidden=$("adAll").hidden=true;
+ $("adBody").innerHTML='<p class="center">Ищу экранизации…</p>';$("dlgAd").showModal();
+ try{
+  const d=await tmGet((base.tv?"tv/":"movie/")+base.id+"?append_to_response=credits,keywords"+(base.tv?",aggregate_credits":""));
+  const src=srcOf(d);
+  if(!src.length){$("adBody").innerHTML='<p class="center">В TMDB не указано, что это экранизация книги, поэтому других версий не нашла.</p>';return}
+  const names=[...new Set([d.title,d.original_title,d.name,d.original_name].filter(Boolean))];
+  const seen=new Set([(base.tv?"tv":"mv")+base.id]),cand=[];
+  for(const q of names){
+   const j=await tmGet("search/multi?include_adult=false&query="+encodeURIComponent(q));
+   for(const x of (j.results||[])){
+    if(x.media_type!=="movie"&&x.media_type!=="tv")continue;
+    const key=(x.media_type==="tv"?"tv":"mv")+x.id;if(seen.has(key))continue;seen.add(key);cand.push(x);
+   }
+  }
+  const out=[];
+  await Promise.all(cand.slice(0,14).map(async x=>{
+   try{const dd=await tmGet((x.media_type==="tv"?"tv/":"movie/")+x.id+"?append_to_response=credits"+(x.media_type==="tv"?",aggregate_credits":""));
+    if(srcOf(dd).some(id=>src.includes(id)))out.push(mapT(x));}catch(e){}
+  }));
+  out.sort((a,b)=>String(a.year||"9999").localeCompare(String(b.year||"9999")));
+  adList=out;
+  const author=(((d.credits||{}).crew||[]).find(c=>src.includes(c.id))||{}).name;
+  if(author)$("adT").textContent="Экранизации · "+author;
+  if(!out.length){$("adBody").innerHTML='<p class="center">Других экранизаций с таким названием в TMDB нет.</p>';return}
+  const free=out.filter(m=>!inList(m)).length;
+  $("adBody").innerHTML='<p class="hint">Отметьте нужные. Они добавятся в «Хотим» сразу, а то, что сейчас в форме, сохраните как обычно.</p><div class="colList">'+out.map((m,i)=>{const h=inList(m);
+   return `<label class="colRow">${h?"":`<input type="checkbox" data-i="${i}">`}${m.poster?`<img src="${esc(IMG+"w92"+m.poster)}" alt="" loading="lazy">`:'<span class="np"></span>'}<div><b>${esc(m.title)}</b><span>${esc([m.year,kindName(m.kind)].filter(Boolean).join(" · "))}</span></div>${h?`<em>${h.w?"посмотрели ✓":"в списке"}</em>`:""}</label>`}).join("")+"</div>";
+  $("adSel").hidden=$("adAll").hidden=!free;
+ }catch(e){$("adBody").innerHTML='<p class="center">TMDB не отвечает, попробуйте позже</p>'}
+});
+async function addAdapt(list){
+ if(!list.length){toast("Ничего не выбрано");return}
+ if(!needDb())return;
+ $("adSel").disabled=$("adAll").disabled=true;
+ try{
+  for(const m of list){
+   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+   await setDoc(doc(fs,"titles",id),{s:m.tv?1:0,tm:m.tv?m.tid:0,mv:m.tv?0:m.tid,col:0,p:m.poster?IMG+"w342"+m.poster:"",t:m.title,o:m.original||"",y:m.year||"",k:m.kind,n:m.about||"",g:m.genres||[],w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()});
+  }
+  $("dlgAd").close();toast("Добавлено: "+list.length);
+ }catch(e){toast("Не удалось добавить")}
+ finally{$("adSel").disabled=$("adAll").disabled=false}
+}
+$("adSel").addEventListener("click",()=>addAdapt([...$("adBody").querySelectorAll("input:checked")].map(c=>adList[+c.dataset.i]).filter(Boolean)));
+$("adAll").addEventListener("click",()=>addAdapt(adList.filter(m=>!inList(m))));
+$("adOk").addEventListener("click",()=>$("dlgAd").close());
+$("dlgAd").addEventListener("click",e=>{if(e.target===$("dlgAd"))$("dlgAd").close()});

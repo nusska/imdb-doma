@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="app.css?v=16">
 </head>
 <body>
 
@@ -87,6 +87,7 @@
    <label>Год<input id="fYear" inputmode="numeric" maxlength="4" autocomplete="off"></label>
   </div>
   <div class="sugg" id="sugg" aria-live="polite"></div>
+  <button type="button" class="btn small adaptBtn" id="fAdapt" hidden>📚 Другие экранизации</button>
   <div class="row2"><label>Тип<select id="fKind"></select></label><label id="fSeasonL" hidden>Сезон<input id="fSeason" type="number" min="1" max="99" inputmode="numeric" placeholder="1"></label></div>
   <small id="fSeasonS" class="meta" hidden>Каждый сезон добавляется отдельной карточкой, чтобы оценивать его отдельно.</small>
   <div><label style="margin-bottom:6px">Обложка</label><div class="pv"><div class="cov" id="fCov"></div><div class="b"><button type="button" class="btn sec" id="fUp">Загрузить картинку</button><a class="btn small gl" id="fGl" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener">Найти в Google</a><div class="urlrow"><input type="url" id="fUrl" placeholder="или вставьте ссылку на картинку" autocomplete="off"><button type="button" class="btn sec" id="fUrlOk">OK</button></div><button type="button" class="btn small" id="fRm" hidden>Убрать</button><input type="file" id="fFile" accept="image/*" hidden><small id="fCovS">Постер подставится сам, когда выберете фильм из подсказок. Можно загрузить свою картинку, вставить через Ctrl+V или дать ссылку.</small></div></div></div>
@@ -111,6 +112,13 @@
  </form>
 </dialog>
 
+<dialog id="dlgAd">
+ <div class="f">
+  <h2 class="center" id="adT">Другие экранизации</h2>
+  <div id="adBody"></div>
+  <div class="fbtns"><button type="button" class="btn sec" id="adOk">Закрыть</button><button type="button" class="btn" id="adSel" hidden>Добавить выбранные</button><button type="button" class="btn" id="adAll" hidden>Добавить все</button></div>
+ </div>
+</dialog>
 <dialog id="dlgCol">
  <div class="f">
   <h2 class="center" id="colT">Франшиза</h2>
@@ -147,6 +155,6 @@
 </div>
 <div class="toast" id="toast" role="status"><img id="toastImg" src="st/watched.webp" alt="" width="56" height="39"><span id="toastT"></span></div>
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>
