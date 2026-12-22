@@ -41,7 +41,7 @@ function renderBanner(){
 function renderStats(){
  const w=items.filter(i=>i.w),rated=w.map(avg).filter(Boolean);
  const a=rated.length?(rated.reduce((x,y)=>x+y,0)/rated.length).toFixed(1):"–";
- $("stats").innerHTML=[[items.length-w.length,"хотим"],[w.length,"посмотрели"],[a,"ср. оценка"]].map(([b,s],i)=>i===2?`<button type="button" class="statBtn" id="statAvg" title="Подробнее"><b>${b}</b><span>${s} ›</span></button>`:`<div><b>${b}</b><span>${s}</span></div>`).join("");
+ $("stats").innerHTML=[[items.length-w.length,"хотим"],[w.length,pers?"посмотрел"+sfx():"посмотрели"],[a,"ср. оценка"]].map(([b,s],i)=>i===2?`<button type="button" class="statBtn" id="statAvg" title="Подробнее"><b>${b}</b><span>${s} ›</span></button>`:`<div><b>${b}</b><span>${s}</span></div>`).join("");
 }
 function filtered(){
  const q=st.q.trim().toLowerCase();
@@ -68,12 +68,12 @@ function card(it){
  const others=Object.keys(it.r||{}).filter(u=>u!==me&&it.r[u]>0);
  const rates=it.w?`<div class="rates">${me?rateRow(it,me,"Моя оценка"):""}${others.map(u=>rateRow(it,u,personName(u))).join("")}</div>`:"";
  return `<article class="card ${it.w?"w":""}" data-id="${esc(it.id)}">${cover(it)}<div class="cb">
- <div class="ch"><div><div class="kind">${esc(it.k==="anime"?(it.s?"Аниме-сериал":"Аниме-фильм"):kindName(it.k))}${it.w?' · <span class="ok">посмотрели</span>':""}</div><h3>${esc(it.t)}${it.s?` <span class="ssn">· ${it.s} сезон</span>`:""}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
+ <div class="ch"><div><div class="kind">${esc(it.k==="anime"?(it.s?"Аниме-сериал":"Аниме-фильм"):kindName(it.k))}${it.w?` · <span class="ok">${pers?"посмотрел"+sfx():"посмотрели"}</span>`:""}</div><h3>${esc(it.t)}${it.s?` <span class="ssn">· ${it.s} сезон</span>`:""}</h3><div class="meta">${esc([it.o&&it.o!==it.t?it.o:"",it.y].filter(Boolean).join(" · "))}</div></div>
  ${a?`<button type="button" class="avg" data-act="avg" title="Кто как оценил">${badge}<b>${a.toFixed(1).replace(/\.0$/,"")}</b><span>из 10</span></button>`:""}</div>
  ${(it.g||[]).length?`<div class="tags">${it.g.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
  ${it.n?`<p class="cn">${esc(it.n)}</p>`:""}
  ${rates}
- <div class="cf">${it.w?`<button type="button" class="btn unwatch" data-act="unwatch">Вернуть в «хотим»</button>`:`<button type="button" class="btn watch" data-act="watch">Посмотрели ✓</button>`}
+ <div class="cf">${it.w?`<button type="button" class="btn unwatch" data-act="unwatch">Вернуть в «хотим»</button>`:`<button type="button" class="btn watch" data-act="watch">${pers?"Посмотрел"+sfx():"Посмотрели"} ✓</button>`}${it.own?`<button type="button" class="btn small toCommon" data-act="common">→ В общий список</button>`:""}
  ${it.s?`<button type="button" class="btn small" data-act="next">+ ${it.s+1} сезон</button>`:it.col>0?`<button type="button" class="btn small" data-act="col">+ след. часть</button>`:""}<button type="button" class="btn small" data-act="edit">Изменить</button><button type="button" class="btn small" data-act="del">Удалить</button></div>
  </div></article>`;
 }
@@ -236,12 +236,13 @@ $("grid").addEventListener("click",async e=>{
  const act=b.dataset.act;
  if(act==="avg")return showAvgTitle(it);
  if(act==="edit")return openForm(it);
+ if(act==="common"){if(!needDb())return;try{await updateDoc(doc(fs,"titles",id),{own:"",fx:{by:me,nm:myName,from:it.own,at:Date.now()},at:Date.now()});toast("«"+it.t+"» теперь в общем списке")}catch(e){toast("Не удалось перенести")}return}
  if(act==="col")return showCol(it);
  if(act==="next"){openForm({...it,_new:true,s:it.s+1,n:"",y:"",w:false,r:{}});if(it.tm)loadSeason();return}
  if(act==="del"){delId=id;$("delText").textContent=`«${it.t}» исчезнет из списка у вас обоих.`;$("dlgDel").showModal();return}
  if(act==="watch"||act==="unwatch"){
   if(!needDb())return;
-  try{await updateDoc(doc(fs,"titles",id),{w:act==="watch",wa:act==="watch"?Date.now():0});if(act==="watch")toast("Посмотрели! Теперь ставьте оценку","watched")}catch(err){toast("Не удалось сохранить")}
+  try{await updateDoc(doc(fs,"titles",id),{w:act==="watch",wa:act==="watch"?Date.now():0});if(act==="watch")toast(pers?"Посмотрел"+sfx()+"! Теперь оценка":"Посмотрели! Теперь ставьте оценку","watched")}catch(err){toast("Не удалось сохранить")}
  }
 });
 $("delNo").addEventListener("click",()=>$("dlgDel").close());
@@ -301,7 +302,7 @@ function start(u){
  $("status").textContent="Загружаем список…";
  unsub=onSnapshot(collection(fs,"titles"),snap=>{
   loaded=true;
-  allItems=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),own:x.own?String(x.own):"",tm:Math.max(0,parseInt(x.tm,10)||0),mv:Math.max(0,parseInt(x.mv,10)||0),col:parseInt(x.col,10)||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);applyView();
+  allItems=snap.docs.map(d=>{const x=d.data()||{};return{id:d.id,t:String(x.t||""),o:x.o?String(x.o):"",y:x.y?String(x.y):"",k:KINDS.some(k=>k[0]===x.k)?x.k:"movie",n:x.n?String(x.n):"",g:Array.isArray(x.g)?x.g.map(v=>v==="Мелодрама"?"Романтика":String(v)):[],w:!!x.w,wa:x.wa||0,r:(x.r&&typeof x.r==="object")?x.r:{},nm:(x.nm&&typeof x.nm==="object")?x.nm:{},by:x.by||"",at:x.at||0,s:Math.max(0,parseInt(x.s,10)||0),own:x.own?String(x.own):"",fx:(x.fx&&typeof x.fx==="object")?x.fx:null,tm:Math.max(0,parseInt(x.tm,10)||0),mv:Math.max(0,parseInt(x.mv,10)||0),col:parseInt(x.col,10)||0,p:okP(x.p)?x.p:""}}).filter(i=>i.t);applyView();checkFx();
   $("status").textContent=snap.metadata.fromCache?"Без интернета: показываю сохранённое":"Синхронизировано: изменения сразу видны вам обоим";
   resolveNames();renderAll();colQueue();
  },err=>{$("status").textContent=err&&err.code==="permission-denied"?"Нет доступа к базе":"Не удалось загрузить список";});
@@ -550,6 +551,7 @@ function applyView(){items=allItems.filter(i=>pers===null?!i.own:pers==="me"?i.o
 const SUB0=$("heroSub").textContent;
 function setPers(v){
  pers=v;applyView();
+ const sl=$("seg").querySelector('[data-s="done"]');if(sl)sl.textContent=pers?"Посмотрел"+sfx():"Посмотрели";
  const on=pers!==null,who=pers==="me"?myName:otherNick();
  $("persBar").hidden=!on;document.body.classList.toggle("persMode",on);
  $("persSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",on&&b.dataset.n===who));
@@ -563,3 +565,17 @@ function setPers(v){
 $("persBtn").addEventListener("click",()=>{if(!$("theo").hidden)thShow(false);setPers(pers===null?"me":null)});
 $("persExit").addEventListener("click",()=>setPers(null));
 $("persSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(b)setPers(b.dataset.n===myName?"me":"other")});
+
+/* ===== Уведомления о переносе в общий список ===== */
+const FEM={"Ангелочек":1};
+function sfx(){const who=pers==="me"?myName:otherNick();return FEM[who]?"а":""}
+function checkFx(){
+ if(!me)return;const key="seenFx_"+me,seen=+localStorage.getItem(key)||0;
+ const fresh=allItems.filter(i=>i.fx&&i.fx.by!==me&&+i.fx.at>seen).sort((a,b)=>a.fx.at-b.fx.at);
+ const box=$("notes");
+ if(!fresh.length){box.hidden=true;return}
+ box.innerHTML=fresh.map(i=>{const who=String(i.fx.nm||otherNick()).slice(0,30),f=FEM[who]?"ла":"";const mine=i.fx.from===me;
+  return `<p>🔔 <b>${esc(who)}</b> перенес${f} «${esc(i.t)}» ${mine?"из твоего личного списка":"из своего личного списка"} в общий</p>`}).join("")+'<button type="button" class="btn small" id="notesOk">Понятно</button>';
+ box.hidden=false;
+ $("notesOk").onclick=()=>{localStorage.setItem(key,String(Math.max(...fresh.map(i=>+i.fx.at))));box.hidden=true};
+}

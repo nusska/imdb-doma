@@ -199,3 +199,6 @@ label.colRow{cursor:pointer;margin:0}label.colRow input{width:20px;height:20px;f
 .persBar>div:first-child{flex:1 1 220px;min-width:0}.persBar b{display:block;font-size:17px}.persBar span{font-size:13px;opacity:.85}
 .persBar .seg{background:rgba(255,255,255,.18)}.persBar .seg button{color:#fff}.persBar .seg button[aria-pressed="true"]{background:#fff;color:var(--violet)}
 .persBar .btn.small{background:rgba(255,255,255,.2);color:#fff;border-color:transparent}
+.notes{background:var(--card);border:2px solid var(--mint);border-radius:16px;padding:10px 14px;margin:8px 0;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.notes p{margin:4px 0;font-size:14px}.notes .btn{margin-top:6px}
+.btn.toCommon{background:var(--mint);color:#173b30;border-color:transparent}
