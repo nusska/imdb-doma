@@ -202,3 +202,7 @@ label.colRow{cursor:pointer;margin:0}label.colRow input{width:20px;height:20px;f
 .notes{background:var(--card);border:2px solid var(--mint);border-radius:16px;padding:10px 14px;margin:8px 0;box-shadow:0 6px 20px rgba(0,0,0,.08)}
 .notes p{margin:4px 0;font-size:14px}.notes .btn{margin-top:6px}
 .btn.toCommon{background:var(--mint);color:#173b30;border-color:transparent}
+.bell{position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;z-index:5;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.25);font-size:20px;cursor:pointer;display:grid;place-items:center}
+.bell span{position:absolute;top:-2px;right:-2px;background:var(--wine);color:#fff;font:800 11px/18px Nunito,sans-serif;min-width:18px;height:18px;border-radius:9px;padding:0 4px}
+.notes{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 50px);right:12px;left:auto;width:min(340px,calc(100vw - 24px));max-height:60vh;overflow:auto;z-index:60;margin:0}
+.notes .nh{display:block;margin-bottom:6px}.notes p{border-top:1px solid var(--line);padding-top:6px}.notes p.new{font-weight:700}.notes small{display:block;opacity:.6;font-weight:400;font-size:12px}.notes .empty{opacity:.6;border:0}

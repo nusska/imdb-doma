@@ -102,9 +102,10 @@ $("fKind").innerHTML=KINDS.map(k=>`<option value="${k[0]}">${k[2]}</option>`).jo
 $("fGenres").innerHTML=GENRES.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="false">${g}</button>`).join("");
 $("fGenres").addEventListener("click",e=>{const b=e.target.closest("button");if(b)b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true")});
 const setGenres=gs=>$("fGenres").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",gs.includes(b.dataset.g)));
-let formMv=-1,tmdb=null,poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
+let formOwn=null,formMv=-1,tmdb=null,poster="",orig="",sTimer=null,sCtl=null,lastQ="",sugg=[];const sCache={};
 function abortS(){clearTimeout(sTimer);if(sCtl)sCtl.abort();sCtl=null}
 function openForm(it){
+ fillList(it?(it._new?(it.own||curOwn()):it.own):curOwn());formOwn=it&&!it._new?(it.own||""):null;
  editId=it&&!it._new?it.id:null;orig=it?(it.o||""):"";tmdb=it&&it.tm?{id:it.tm,tv:true}:it&&it.mv?{id:it.mv,tv:false}:null;formMv=it&&!it._new?(it.mv||0):-1;$("fSeason").value=it&&it.s?it.s:"";
  $("fTitle").textContent=it&&!it._new?"Изменить":"Добавить";
  $("fName").value=it?it.t:"";$("fYear").value=it?(it.y||""):"";$("fNote").value=it?(it.n||""):"";
@@ -214,12 +215,12 @@ $("form").addEventListener("submit",async e=>{
  const y=$("fYear").value.replace(/\D/g,"").slice(0,4);
  if(upBusy){toast("Подождите, картинка ещё загружается");$("fSave").disabled=false;return}
  const sn=TVK.includes($("fKind").value)?Math.max(0,Math.min(99,parseInt($("fSeason").value,10)||0)):0;
- const mvId=tmdb&&!tmdb.tv?tmdb.id:0;
+ const mvId=tmdb&&!tmdb.tv?tmdb.id:0;const ownSel=$("fList").value;
  const data={s:sn,tm:tmdb&&tmdb.tv?tmdb.id:0,mv:mvId,...(mvId!==formMv?{col:0}:{}),p:poster,t,o:orig,y,k:$("fKind").value,n:$("fNote").value.trim(),g:[...$("fGenres").querySelectorAll('button[aria-pressed="true"]')].map(b=>b.dataset.g)};
  $("fSave").disabled=true;
  try{
-  if(editId){await updateDoc(doc(fs,"titles",editId),data)}
-  else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);await setDoc(doc(fs,"titles",id),{...data,...ownF(),w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()})}
+  if(editId){if(formOwn!==null&&ownSel!==formOwn){data.own=ownSel;data.fx={by:me,nm:myName,from:formOwn,to:ownSel,at:Date.now()}}await updateDoc(doc(fs,"titles",editId),data)}
+  else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);await setDoc(doc(fs,"titles",id),{...data,...(ownSel?{own:ownSel}:{}),w:false,r:{},nm:{[me]:myName},by:me||"",at:Date.now()})}
   $("dlg").close();toast(editId?"Сохранено":"Добавлено в список");
  }catch(err){toast("Не удалось сохранить")}
  $("fSave").disabled=false;
@@ -236,7 +237,7 @@ $("grid").addEventListener("click",async e=>{
  const act=b.dataset.act;
  if(act==="avg")return showAvgTitle(it);
  if(act==="edit")return openForm(it);
- if(act==="common"){if(!needDb())return;try{await updateDoc(doc(fs,"titles",id),{own:"",fx:{by:me,nm:myName,from:it.own,at:Date.now()},at:Date.now()});toast("«"+it.t+"» теперь в общем списке")}catch(e){toast("Не удалось перенести")}return}
+ if(act==="common"){if(!needDb())return;try{await updateDoc(doc(fs,"titles",id),{own:"",fx:{by:me,nm:myName,from:it.own,to:"",at:Date.now()},at:Date.now()});toast("«"+it.t+"» теперь в общем списке")}catch(e){toast("Не удалось перенести")}return}
  if(act==="col")return showCol(it);
  if(act==="next"){openForm({...it,_new:true,s:it.s+1,n:"",y:"",w:false,r:{}});if(it.tm)loadSeason();return}
  if(act==="del"){delId=id;$("delText").textContent=`«${it.t}» исчезнет из списка у вас обоих.`;$("dlgDel").showModal();return}
@@ -566,16 +567,31 @@ $("persBtn").addEventListener("click",()=>{if(!$("theo").hidden)thShow(false);se
 $("persExit").addEventListener("click",()=>setPers(null));
 $("persSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(b)setPers(b.dataset.n===myName?"me":"other")});
 
-/* ===== Уведомления о переносе в общий список ===== */
+/* ===== Списки и уведомления ===== */
 const FEM={"Ангелочек":1};
 function sfx(){const who=pers==="me"?myName:otherNick();return FEM[who]?"а":""}
-function checkFx(){
- if(!me)return;const key="seenFx_"+me,seen=+localStorage.getItem(key)||0;
- const fresh=allItems.filter(i=>i.fx&&i.fx.by!==me&&+i.fx.at>seen).sort((a,b)=>a.fx.at-b.fx.at);
- const box=$("notes");
- if(!fresh.length){box.hidden=true;return}
- box.innerHTML=fresh.map(i=>{const who=String(i.fx.nm||otherNick()).slice(0,30),f=FEM[who]?"ла":"";const mine=i.fx.from===me;
-  return `<p>🔔 <b>${esc(who)}</b> перенес${f} «${esc(i.t)}» ${mine?"из твоего личного списка":"из своего личного списка"} в общий</p>`}).join("")+'<button type="button" class="btn small" id="notesOk">Понятно</button>';
- box.hidden=false;
- $("notesOk").onclick=()=>{localStorage.setItem(key,String(Math.max(...fresh.map(i=>+i.fx.at))));box.hidden=true};
+function partnerUid(){return Object.keys(names)[0]||(allItems.find(i=>i.by&&i.by!==me)||{}).by||""}
+function curOwn(){return pers==="me"?me:pers==="other"?partnerUid():""}
+function fillList(v){
+ const p=partnerUid(),opts=[["","Общий список"],[me,"Личный: "+myName]];if(p)opts.push([p,"Личный: "+otherNick()]);
+ $("fList").innerHTML=opts.map(([u,n])=>`<option value="${esc(u)}">${esc(n)}</option>`).join("");$("fList").value=opts.some(o=>o[0]===v)?v:"";
 }
+const placeName=(u,by)=>!u?"общий список":u===me?"твой личный список":u===by?"свой личный список":"личный список";
+const placeFrom=(u,by)=>!u?"общего списка":u===me?"твоего личного списка":u===by?"своего личного списка":"личного списка";
+let fxList=[];
+function checkFx(){
+ if(!me)return;const seen=+localStorage.getItem("seenFx_"+me)||0;
+ fxList=allItems.filter(i=>i.fx&&i.fx.by!==me&&i.fx.at).sort((a,b)=>b.fx.at-a.fx.at).slice(0,30);
+ const n=fxList.filter(i=>+i.fx.at>seen).length;
+ $("bellN").hidden=!n;$("bellN").textContent=n>9?"9+":n;
+ if(!$("notes").hidden)renderNotes();
+}
+function renderNotes(){
+ const seen=+localStorage.getItem("seenFx_"+me)||0;
+ $("notes").innerHTML='<b class="nh">Уведомления</b>'+(fxList.length?fxList.map(i=>{const f=i.fx,who=String(f.nm||otherNick()).slice(0,30),ed=FEM[who]?"ла":"";const to=("to" in f)?f.to:"";
+  const d=new Date(+f.at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  return `<p class="${+f.at>seen?"new":""}"><b>${esc(who)}</b> перенес${ed} «${esc(i.t)}» из ${placeFrom(f.from,f.by)} в ${placeName(to,f.by)}<small>${esc(d)}</small></p>`}).join(""):'<p class="empty">Пока ничего нового</p>');
+}
+$("bell").addEventListener("click",e=>{e.stopPropagation();const box=$("notes");
+ if(box.hidden){renderNotes();box.hidden=false;if(fxList.length)localStorage.setItem("seenFx_"+me,String(fxList[0].fx.at));$("bellN").hidden=true}else box.hidden=true});
+document.addEventListener("click",e=>{if(!$("notes").hidden&&!e.target.closest("#notes"))$("notes").hidden=true});
