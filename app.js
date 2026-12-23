@@ -595,3 +595,54 @@ function renderNotes(){
 $("bell").addEventListener("click",e=>{e.stopPropagation();const box=$("notes");
  if(box.hidden){renderNotes();box.hidden=false;if(fxList.length)localStorage.setItem("seenFx_"+me,String(fxList[0].fx.at));$("bellN").hidden=true}else box.hidden=true});
 document.addEventListener("click",e=>{if(!$("notes").hidden&&!e.target.closest("#notes"))$("notes").hidden=true});
+
+/* ===== Импорт списков (одноразовый, по ссылке ?import=tiger) ===== */
+if(new URLSearchParams(location.search).get("import")==="tiger"){
+ const box=document.createElement("div");box.className="impBox";box.hidden=true;document.body.appendChild(box);
+ let started=false;
+ const show=h=>{box.innerHTML=h;box.hidden=false};
+ const waitReady=setInterval(async()=>{
+  if(!me||!loaded)return;clearInterval(waitReady);
+  const tiger=myName==="Тигрёнок"?me:(Object.entries(names).find(([u,n])=>n==="Тигрёнок")||[])[0]||partnerUid();
+  if(!tiger){show('<b>Импорт для Тигрёнка</b><p>Пока не знаю аккаунт Тигрёнка. Пусть он сам откроет эту ссылку у себя.</p><button class="btn" id="impX">Закрыть</button>');$("impX").onclick=()=>box.remove();return}
+  show('<b>Импорт в личный список Тигрёнка</b><p>Выберите файл tigrenok-import.json, который прислал Claude.</p><input type="file" id="impF" accept=".json,application/json"> <button class="btn sec" id="impX">Отмена</button>');
+  $("impX").onclick=()=>box.remove();
+  const list=await new Promise(res=>{$("impF").onchange=async ev=>{try{const f=ev.target.files[0];const j=JSON.parse(await f.text());if(Array.isArray(j))res(j.filter(e=>e&&typeof e.t==="string"&&typeof e.q==="string").slice(0,400).map(e=>({t:String(e.t).slice(0,200),q:String(e.q).slice(0,200),y:String(e.y||"").replace(/\D/g,"").slice(0,4),ty:e.ty==="tv"?"tv":"movie",r:(+e.r>=1&&+e.r<=10)?Math.round(+e.r):null,w:!!e.w,s:Math.max(0,parseInt(e.s,10)||0)})));else throw 0}catch(e){toast("Это не тот файл")}}});
+  const doneKey="imp_tiger_done";
+  show(`<b>Импорт в личный список Тигрёнка</b><p>${list.length} записей из его каналов (аниме, сериалы, фильмы). Сериалы разобьются по сезонам, постеры подтянутся из TMDB. Повторы пропускаются.</p>${localStorage.getItem(doneKey)?'<p><b>Этот импорт уже запускали на этом устройстве.</b></p>':""}<button class="btn" id="impGo">Импортировать</button> <button class="btn sec" id="impX">Отмена</button>`);
+  $("impX").onclick=()=>box.remove();
+  $("impGo").onclick=async()=>{
+   if(started)return;started=true;
+   const have=new Set(allItems.filter(i=>i.own===tiger).map(i=>normT(i.t)+"|"+(i.s||0)));
+   let n=0,added=0,miss=[];
+   const put=async d=>{const key=normT(d.t)+"|"+(d.s||0);if(have.has(key))return;have.add(key);
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    await setDoc(doc(fs,"titles",id),{own:tiger,col:0,n:"",w:false,r:{},nm:{[tiger]:"Тигрёнок"},by:me,at:Date.now(),...d});added++};
+   for(const e of list){
+    n++;box.querySelector("p").textContent=`Добавляю ${n} из ${list.length}: ${e.t}`;
+    try{
+     const kind=e.ty==="tv"?"tv":"movie";
+     const find=async y=>((await tmGet(`search/${kind}?include_adult=false&query=${encodeURIComponent(e.q)}${y?(kind==="tv"?"&first_air_date_year=":"&year=")+y:""}`)).results||[])[0];
+     let x=await find(e.y);if(!x&&e.y)x=await find("");
+     const rate=e.r?{r:{[tiger]:e.r}}:{};
+     if(!x){miss.push(e.t);await put({t:e.t,y:e.y,k:e.ty==="tv"?"series":"movie",g:[],p:"",s:e.ty==="tv"?1:0,tm:0,mv:0,w:e.w,wa:e.w?Date.now():0,...rate});continue}
+     const m=mapT({...x,media_type:kind});
+     const base={t:e.t,o:m.original||"",k:m.kind,g:m.genres||[],n:m.about||""};
+     if(kind==="movie"){await put({...base,y:m.year||e.y,p:m.poster?IMG+"w342"+m.poster:"",s:0,tm:0,mv:m.tid,w:e.w,wa:e.w?Date.now():0,...rate});continue}
+     const d=await tmGet("tv/"+x.id);
+     const ss=(d.seasons||[]).filter(s=>s.season_number>0&&(s.episode_count||0)>0);
+     if(!ss.length)ss.push({season_number:1,poster_path:x.poster_path,air_date:x.first_air_date});
+     for(const s of ss){
+      const w=e.s?s.season_number===e.s&&e.w:e.w;
+      const pp=s.poster_path||x.poster_path;
+      await put({...base,s:s.season_number,tm:x.id,mv:0,y:String(s.air_date||x.first_air_date||e.y).slice(0,4),p:pp?IMG+"w342"+pp:"",w,wa:w?Date.now():0,...(w&&e.r?{r:{[tiger]:e.r}}:{})});
+     }
+    }catch(err){miss.push(e.t)}
+    await new Promise(r=>setTimeout(r,120));
+   }
+   localStorage.setItem(doneKey,"1");
+   show(`<b>Готово!</b><p>Добавлено карточек: ${added}.${miss.length?" Без совпадения в TMDB (добавлены без постера или пропущены): "+esc(miss.join(", ")):""}</p><button class="btn" id="impX">Закрыть</button>`);
+   $("impX").onclick=()=>{box.remove();history.replaceState(null,"",location.pathname)};
+  };
+ },500);
+}

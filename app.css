@@ -206,3 +206,5 @@ label.colRow{cursor:pointer;margin:0}label.colRow input{width:20px;height:20px;f
 .bell span{position:absolute;top:-2px;right:-2px;background:var(--wine);color:#fff;font:800 11px/18px Nunito,sans-serif;min-width:18px;height:18px;border-radius:9px;padding:0 4px}
 .notes{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 50px);right:12px;left:auto;width:min(340px,calc(100vw - 24px));max-height:60vh;overflow:auto;z-index:60;margin:0}
 .notes .nh{display:block;margin-bottom:6px}.notes p{border-top:1px solid var(--line);padding-top:6px}.notes p.new{font-weight:700}.notes small{display:block;opacity:.6;font-weight:400;font-size:12px}.notes .empty{opacity:.6;border:0}
+.impBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100;width:min(420px,calc(100vw - 32px));max-height:80vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:20px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);border:2px solid var(--violet)}
+.impBox p{font-size:14px;margin:8px 0}
